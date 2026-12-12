@@ -475,8 +475,11 @@ export class NetworkManager {
       this.game.ui.setLobbyCallbacks({
         onSelectTeam: (team) => this.setLocalTeam(team),
         onSwapTeams: () => this.swapTeams(),
-        onLeaveLobby: () => this.disconnect()
+        onLeaveLobby: () => this.disconnect(),
+        onStartMatch: () => this.startHostedMatch()
       });
+    } else if (btnStartHostedGame) {
+      btnStartHostedGame.addEventListener('click', () => this.startHostedMatch());
     }
 
     // Toggle Host Panel
@@ -526,21 +529,18 @@ export class NetworkManager {
     if (btnConfirmJoin) {
       btnConfirmJoin.addEventListener('click', triggerJoin);
     }
+  }
 
-    // Start Hosted Game
-    if (btnStartHostedGame) {
-      btnStartHostedGame.addEventListener('click', () => {
-        if (!this.isHost || !this.isConnected || !this.conn || !this.conn.open) return;
-        if (this.localTeam === this.remoteTeam) return;
-        this.sendPacket({
-          type: 'start_match',
-          hostTeam: this.localTeam,
-          clientTeam: this.remoteTeam,
-          hostName: this.getLocalDisplayName()
-        });
-        this.startP2PMatch();
-      });
-    }
+  startHostedMatch() {
+    if (!this.isHost || !this.isConnected || !this.conn || !this.conn.open) return;
+    if (this.localTeam === this.remoteTeam) return;
+    this.sendPacket({
+      type: 'start_match',
+      hostTeam: this.localTeam,
+      clientTeam: this.remoteTeam,
+      hostName: this.getLocalDisplayName()
+    });
+    this.startP2PMatch();
   }
 
   normalizeRoomCode(rawInput) {

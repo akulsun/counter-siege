@@ -2876,7 +2876,7 @@ export class UIController {
       document.head.appendChild(style);
     }
 
-    if (this.hostPanel) {
+    if (this.hostPanel && !this.hostPanel.querySelector('#host-player-list')) {
       this.hostPanel.innerHTML = this.buildLobbyMarkup('host');
       this.bindLobbyContainerEvents(this.hostPanel, 'host');
     }
@@ -2943,6 +2943,7 @@ export class UIController {
     const copyLinkBtn = container.querySelector(`#btn-${prefix}-copy-link`);
     const leaveBtn = container.querySelector(`#btn-${prefix}-leave`);
     const swapBtn = container.querySelector('#btn-host-swap-teams');
+    const startBtn = container.querySelector('#btn-start-hosted-game');
     const teamBtns = container.querySelectorAll('.mp-team-card[data-team]');
 
     const handleCopyCode = async () => {
@@ -2973,6 +2974,12 @@ export class UIController {
     if (swapBtn) {
       swapBtn.addEventListener('click', () => {
         if (this._lobbyCallbacks.onSwapTeams) this._lobbyCallbacks.onSwapTeams();
+      });
+    }
+
+    if (startBtn) {
+      startBtn.addEventListener('click', () => {
+        if (this._lobbyCallbacks.onStartMatch) this._lobbyCallbacks.onStartMatch();
       });
     }
 
