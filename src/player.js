@@ -39,6 +39,24 @@ export class Player {
     this.isGrounded = false;
     this.isCrouching = false;
 
+    // Procedural motion telemetry for first-person viewmodel sway
+    this.localVelocity = new THREE.Vector3(0, 0, 0);
+    this.strafeVelocity = 0;
+    this.forwardVelocity = 0;
+    this.jumpImpulse = 0;
+    this.landImpulse = 0;
+    this._motionState = {
+      strafeRatio: 0,
+      forwardRatio: 0,
+      verticalVelocity: 0,
+      isGrounded: false,
+      isCrouching: false,
+      jumpImpulse: 0,
+      landImpulse: 0,
+      maxSpeed: this.maxSpeed,
+      jumpForce: this.jumpForce
+    };
+
     // Rainbow Six Siege Tactical Leaning
     // Q = Left lean (-1), E = Right lean (+1), None = 0
     this.targetLean = 0;
@@ -62,6 +80,15 @@ export class Player {
     this.pitch = 0;
     this.targetYaw = 0;
     this.targetPitch = 0;
+
+    // Per-weapon Camera Recoil Kickback (Pitch / Yaw)
+    this.recoilPitch = 0;
+    this.recoilYaw = 0;
+    this.targetRecoilPitch = 0;
+    this.targetRecoilYaw = 0;
+    this.recoilSnapSpeed = 34;
+    this.recoilRecoverySpeed = 7.5;
+    this.recoilHoldTimer = 0;
 
     // Listen to tactical settings changes
     settingsManager.onChange((s) => this.applySettings(s));
@@ -219,6 +246,8 @@ export class Player {
 
   update(dt) {
     if (this.isDead) {
+      this.resetRecoil();
+      this.resetMotionTelemetry();
       // Smooth death cam collapse towards the ground with tilt
       this.currentEyeHeight = THREE.MathUtils.lerp(this.currentEyeHeight, 0.35, 6 * dt);
       this.eyeGroup.position.y = this.currentEyeHeight;
@@ -228,11 +257,56 @@ export class Player {
     }
     dt = Math.min(dt, 0.05); // Prevent tunneling on tab lag
 
+    const impulseDecay = Math.exp(-9.0 * dt);
+    this.jumpImpulse *= impulseDecay;
+    this.landImpulse *= impulseDecay;
+    if (this.jumpImpulse < 0.001) this.jumpImpulse = 0;
+    if (this.landImpulse < 0.001) this.landImpulse = 0;
+
     this.updateAim(dt);
+    this.updateRecoil(dt);
     this.updateCrouch(dt);
     this.updateLean(dt);
     this.updateMovement(dt);
     this.updateCameraTransform();
+  }
+
+  applyRecoil(pitchKick = 0, yawKick = 0, recoverySpeed = 7.5) {
+    if (this.isDead) return;
+    this.targetRecoilPitch = THREE.MathUtils.clamp(this.targetRecoilPitch + pitchKick, -0.35, 0.42);
+    this.targetRecoilYaw = THREE.MathUtils.clamp(this.targetRecoilYaw + yawKick, -0.25, 0.25);
+    if (recoverySpeed > 0) {
+      this.recoilRecoverySpeed = recoverySpeed;
+    }
+    this.recoilHoldTimer = 0.04;
+    this.updateCameraTransform();
+  }
+
+  updateRecoil(dt) {
+    const snapFactor = 1.0 - Math.exp(-this.recoilSnapSpeed * dt);
+    this.recoilPitch = THREE.MathUtils.lerp(this.recoilPitch, this.targetRecoilPitch, snapFactor);
+    this.recoilYaw = THREE.MathUtils.lerp(this.recoilYaw, this.targetRecoilYaw, snapFactor);
+
+    if (this.recoilHoldTimer > 0) {
+      this.recoilHoldTimer = Math.max(0, this.recoilHoldTimer - dt);
+    } else {
+      const recoverFactor = Math.exp(-this.recoilRecoverySpeed * dt);
+      this.targetRecoilPitch *= recoverFactor;
+      this.targetRecoilYaw *= recoverFactor;
+    }
+
+    if (Math.abs(this.targetRecoilPitch) < 0.0001) this.targetRecoilPitch = 0;
+    if (Math.abs(this.targetRecoilYaw) < 0.0001) this.targetRecoilYaw = 0;
+    if (Math.abs(this.recoilPitch) < 0.0001 && this.targetRecoilPitch === 0) this.recoilPitch = 0;
+    if (Math.abs(this.recoilYaw) < 0.0001 && this.targetRecoilYaw === 0) this.recoilYaw = 0;
+  }
+
+  resetRecoil() {
+    this.recoilPitch = 0;
+    this.recoilYaw = 0;
+    this.targetRecoilPitch = 0;
+    this.targetRecoilYaw = 0;
+    this.recoilHoldTimer = 0;
   }
 
   updateAim(dt) {
@@ -322,6 +396,7 @@ export class Player {
       if (this.keys.jump) {
         this.velocity.y = this.jumpForce;
         this.isGrounded = false;
+        this.jumpImpulse = 1.0;
       }
     } else {
       // Counter-Strike Air Acceleration (enables strafe-jumping & bunnyhop direction control)
@@ -341,8 +416,28 @@ export class Player {
       this.velocity.y -= this.gravity * dt;
     }
 
+    const wasGroundedBeforeMove = this.isGrounded;
+    const preCollisionVelY = this.velocity.y;
+
     // 3. Collision Resolution via AABB Swept Tests
     this.resolveCollisions(dt);
+
+    // Detect landing transition for viewmodel impact sway
+    if (!wasGroundedBeforeMove && this.isGrounded && preCollisionVelY < -1.0) {
+      const impact = THREE.MathUtils.clamp(
+        Math.abs(preCollisionVelY) / (this.jumpForce * 1.15),
+        0.15,
+        1.0
+      );
+      this.landImpulse = Math.max(this.landImpulse, impact);
+    }
+
+    // Update local-space velocity telemetry (strafe, vertical, forward)
+    const strafeVel = this.velocity.x * right.x + this.velocity.z * right.z;
+    const forwardVel = this.velocity.x * forward.x + this.velocity.z * forward.z;
+    this.localVelocity.set(strafeVel, this.velocity.y, forwardVel);
+    this.strafeVelocity = THREE.MathUtils.clamp(strafeVel / this.maxSpeed, -1.2, 1.2);
+    this.forwardVelocity = THREE.MathUtils.clamp(forwardVel / this.maxSpeed, -1.2, 1.2);
 
     // 4. Footstep Audio Trigger
     if (this.isGrounded && hasInput) {
@@ -503,9 +598,11 @@ export class Player {
   }
 
   updateCameraTransform() {
+    const maxPitch = Math.PI / 2 - 0.01;
+    const totalPitch = THREE.MathUtils.clamp(this.pitch + this.recoilPitch, -maxPitch, maxPitch);
     this.root.position.copy(this.position);
-    this.root.rotation.y = this.yaw;
-    this.pitchGroup.rotation.x = this.pitch;
+    this.root.rotation.y = this.yaw + this.recoilYaw;
+    this.pitchGroup.rotation.x = totalPitch;
   }
 
   getShootOriginAndDirection() {
@@ -571,6 +668,8 @@ export class Player {
     this.targetYaw = this.currentSpawnYaw;
     this.pitch = 0;
     this.targetPitch = 0;
+    this.resetRecoil();
+    this.resetMotionTelemetry();
     this.targetLean = 0;
     this.currentLean = 0;
     this.isCrouching = false;
@@ -589,6 +688,27 @@ export class Player {
     this.keys.leanLeft = false;
     this.keys.leanRight = false;
     this.updateCameraTransform();
+  }
+
+  resetMotionTelemetry() {
+    this.localVelocity.set(0, 0, 0);
+    this.strafeVelocity = 0;
+    this.forwardVelocity = 0;
+    this.jumpImpulse = 0;
+    this.landImpulse = 0;
+  }
+
+  getViewmodelMotionState() {
+    this._motionState.strafeRatio = this.strafeVelocity;
+    this._motionState.forwardRatio = this.forwardVelocity;
+    this._motionState.verticalVelocity = this.velocity.y;
+    this._motionState.isGrounded = this.isGrounded;
+    this._motionState.isCrouching = this.isCrouching;
+    this._motionState.jumpImpulse = this.jumpImpulse;
+    this._motionState.landImpulse = this.landImpulse;
+    this._motionState.maxSpeed = this.maxSpeed;
+    this._motionState.jumpForce = this.jumpForce;
+    return this._motionState;
   }
 
   setScoped(isScoped, cameraFov = 78) {

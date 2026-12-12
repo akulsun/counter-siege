@@ -1,5 +1,39 @@
 import * as THREE from 'three';
 import { buildThirdPersonRifle } from './weapons.js';
+import { settingsManager } from './settings.js';
+
+export const BOT_DIFFICULTY_PRESETS = {
+  easy: {
+    label: 'Easy',
+    reactionDelay: 0.45,
+    aimAccuracy: 0.45,
+    headshotChance: 0.08,
+    aimSpeed: 3.6,
+    walkSpeed: 3.3,
+    sprintSpeed: 4.0,
+    strafeSpeed: 3.0
+  },
+  medium: {
+    label: 'Medium',
+    reactionDelay: 0.24,
+    aimAccuracy: 0.75,
+    headshotChance: 0.22,
+    aimSpeed: 5.4,
+    walkSpeed: 4.4,
+    sprintSpeed: 5.2,
+    strafeSpeed: 4.0
+  },
+  hard: {
+    label: 'Hard',
+    reactionDelay: 0.12,
+    aimAccuracy: 0.90,
+    headshotChance: 0.35,
+    aimSpeed: 8.0,
+    walkSpeed: 5.2,
+    sprintSpeed: 6.2,
+    strafeSpeed: 4.9
+  }
+};
 
 /**
  * Tactical Offline 1v1 Bot AI
@@ -12,7 +46,7 @@ import { buildThirdPersonRifle } from './weapons.js';
  */
 
 export class Bot {
-  constructor(scene, gameMap, player, soundSystem) {
+  constructor(scene, gameMap, player, soundSystem, difficulty = null) {
     this.scene = scene;
     this.map = gameMap;
     this.player = player;
@@ -30,11 +64,14 @@ export class Bot {
     this.yaw = Math.PI;
     this.pitch = 0;
 
-    // Speeds & Movement Parameters
-    this.walkSpeed = 4.4;
-    this.sprintSpeed = 5.2;
-    this.strafeSpeed = 3.6;
-    this.aimSpeed = 5.2; // Smooth human-like tracking
+    // Speeds, Aim & Difficulty Parameters (initialized to Medium, synced via settingsManager)
+    this.difficulty = 'medium';
+    this.walkSpeed = BOT_DIFFICULTY_PRESETS.medium.walkSpeed;
+    this.sprintSpeed = BOT_DIFFICULTY_PRESETS.medium.sprintSpeed;
+    this.strafeSpeed = BOT_DIFFICULTY_PRESETS.medium.strafeSpeed;
+    this.aimSpeed = BOT_DIFFICULTY_PRESETS.medium.aimSpeed;
+    this.aimAccuracy = BOT_DIFFICULTY_PRESETS.medium.aimAccuracy;
+    this.headshotChance = BOT_DIFFICULTY_PRESETS.medium.headshotChance;
 
     // Tactical Leaning Parameters
     this.targetLean = 0.0;    // -1 (Left), 0 (Center), +1 (Right)
@@ -57,15 +94,37 @@ export class Bot {
     this.lastSeenVelocity = new THREE.Vector3();
     this.investigatePos = null;
 
-    // Combat & Ballistics Parameters
+    // Combat, Cover & Retreat Parameters
     this.fireCooldown = 0;
     this.burstCount = 0;
     this.burstMax = 3;
     this.burstCadence = 0.11; // Time between shots in burst
     this.strafeDir = 1;
     this.strafeTimer = 0;
+    this.lowHealthThreshold = 45;
     this.retreatTimer = 0;
+    this.retreatCooldown = 0;
+    this.retreatState = null; // 'MOVING_TO_COVER' | 'IN_COVER'
     this.coverCheckTimer = 0;
+    this.coverHoldTimer = 0;
+    this.coverReevalCooldown = 0;
+    this.coverPos = null;
+    this.coverObstacleBox = null;
+    this.coverRequiresCrouch = false;
+    this.coverPeekDir = new THREE.Vector3();
+    this.coverTimeSpent = 0;
+    this.coverPeekTimer = 0;
+    this.coverTuckTimer = 0;
+    this.isPeekingOut = false;
+    this.avoidTurnDir = 1;
+    this.stuckTimer = 0;
+    this.lastStuckCheckPos = this.position.clone();
+
+    // Reusable scratch objects for zero-GC spatial & cover queries
+    this._tmpVecA = new THREE.Vector3();
+    this._tmpVecB = new THREE.Vector3();
+    this._tmpVecC = new THREE.Vector3();
+    this._tmpRay = new THREE.Ray();
 
     // Tactical Waypoints & Route Networks
     const uY = this.map.upperLevelY || 1.6;
@@ -146,7 +205,37 @@ export class Bot {
     }
 
     this.onDeath = null;
+    this.occlusionBoxes = [];
+    this.coverSources = [];
+    this.buildCoverObstacles();
     this.updateAABB();
+
+    // Sync difficulty preset from settingsManager and allow explicit override
+    this._onSettingsChange = (settings) => {
+      if (settings && settings.botDifficulty) {
+        this.setDifficulty(settings.botDifficulty);
+      }
+    };
+    settingsManager.onChange(this._onSettingsChange);
+    if (difficulty) {
+      this.setDifficulty(difficulty);
+    }
+  }
+
+  setDifficulty(difficulty) {
+    const key = typeof difficulty === 'string' ? difficulty.toLowerCase() : 'medium';
+    const resolvedKey = BOT_DIFFICULTY_PRESETS[key] ? key : 'medium';
+    const preset = BOT_DIFFICULTY_PRESETS[resolvedKey];
+
+    this.difficulty = resolvedKey;
+    this.reactionDelay = preset.reactionDelay;
+    this.reactionTimer = Math.min(this.reactionTimer, this.reactionDelay);
+    this.aimAccuracy = preset.aimAccuracy;
+    this.headshotChance = preset.headshotChance;
+    this.aimSpeed = preset.aimSpeed;
+    this.walkSpeed = preset.walkSpeed;
+    this.sprintSpeed = preset.sprintSpeed;
+    this.strafeSpeed = preset.strafeSpeed;
   }
 
   // =========================================================================
@@ -295,6 +384,10 @@ export class Bot {
       this.checkLineOfSight();
     }
 
+    // Decrement tactical cooldowns
+    if (this.retreatCooldown > 0) this.retreatCooldown -= dt;
+    if (this.coverReevalCooldown > 0) this.coverReevalCooldown -= dt;
+
     // 3. FSM State Transition Management
     if (this.hasLineOfSight && !this.player.isDead) {
       if (this.state !== 'COMBAT' && this.state !== 'RETREAT') {
@@ -307,8 +400,9 @@ export class Bot {
     } else {
       if (this.state === 'COMBAT') {
         this.lostSightTimer += dt;
-        if (this.lostSightTimer > 3.0) {
+        if (this.lostSightTimer > 3.5) {
           // Lost sight for too long: switch to cautious investigation
+          this.clearCover();
           this.state = 'INVESTIGATE';
           if (this.lastSeenPos) {
             this.investigatePos = this.lastSeenPos.clone();
@@ -332,6 +426,9 @@ export class Bot {
         this.updateRetreat(dt);
         break;
     }
+
+    // Stuck detection & recovery
+    this.updateStuckDetection(dt);
 
     // 5. Weapon Elevation Tracking (tilt gun vertically towards player)
     if (this.botGun && this.player && !this.player.isDead) {
@@ -465,7 +562,7 @@ export class Bot {
     if (this.leanDecisionTimer > 0) return;
     this.leanDecisionTimer = 0.1; // 10 Hz check for responsive peeking
 
-    if (this.player.isDead) {
+    if (this.player.isDead || this.state === 'RETREAT') {
       this.targetLean = 0.0;
       return;
     }
@@ -575,10 +672,451 @@ export class Bot {
   }
 
   // =========================================================================
+  // SPATIAL STEERING & COVER GEOMETRY HELPERS
+  // =========================================================================
+  angleDiff(current, target) {
+    let diff = (target - current) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return diff;
+  }
+
+  lerpAngle(current, target, alpha) {
+    return current + this.angleDiff(current, target) * Math.min(1.0, alpha);
+  }
+
+  buildCoverObstacles() {
+    this.occlusionBoxes = [];
+    this.coverSources = [];
+    const colliders = (this.map && this.map.colliders) ? this.map.colliders : [];
+
+    for (let i = 0; i < colliders.length; i++) {
+      const box = colliders[i];
+      const size = box.getSize(this._tmpVecA);
+      const center = box.getCenter(this._tmpVecB);
+
+      // Ignore floor slabs, stair steps, and high ceiling trims
+      const isFloorSlab = (box.max.y <= 1.7 && size.x * size.z > 20.0);
+      const isStairStep = (size.z <= 0.45 && size.x >= 7.0 && box.max.y <= 1.65);
+      const isSkyTrim = (box.min.y > 4.0);
+      if (isFloorSlab || isStairStep || isSkyTrim || size.y < 0.7) continue;
+
+      this.occlusionBoxes.push(box);
+
+      // Tactical obstacles inside or bordering playable lanes (crates, car, bastions, T-covers, pit walls, pillars)
+      if (size.x < 13.0 && size.z < 13.0 && box.min.y <= 2.2) {
+        this.coverSources.push({
+          box,
+          center: center.clone(),
+          size: size.clone()
+        });
+      }
+    }
+  }
+
+  getGroundYAt(x, z, referenceY = this.position.y) {
+    const r = this.radius * 0.75;
+    const minX = x - r;
+    const maxX = x + r;
+    const minZ = z - r;
+    const maxZ = z + r;
+    let groundY = 0.0;
+
+    const colliders = this.map.colliders;
+    for (let i = 0; i < colliders.length; i++) {
+      const box = colliders[i];
+      if (box.max.x > minX && box.min.x < maxX && box.max.z > minZ && box.min.z < maxZ) {
+        if (box.max.y <= referenceY + 0.5 && box.max.y > groundY) {
+          groundY = box.max.y;
+        }
+      }
+    }
+    return groundY;
+  }
+
+  isPointBlocked(x, y, z, radius = this.radius) {
+    const minX = x - radius;
+    const maxX = x + radius;
+    const minZ = z - radius;
+    const maxZ = z + radius;
+    const feetY = y + 0.42;
+    const headY = y + this.height - 0.05;
+
+    const colliders = this.map.colliders;
+    for (let i = 0; i < colliders.length; i++) {
+      const box = colliders[i];
+      if (box.max.y <= feetY || box.min.y >= headY) continue;
+      if (box.max.x > minX && box.min.x < maxX && box.max.z > minZ && box.min.z < maxZ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isWalkablePosition(x, z, refY = this.position.y, maxDrop = 0.65) {
+    if (Math.abs(x) > 10.6 || Math.abs(z) > 23.4) return null;
+    const groundY = this.getGroundYAt(x, z, refY);
+    if (groundY > refY + 0.45 || groundY < refY - maxDrop) return null;
+    if (this.isPointBlocked(x, groundY, z, this.radius + 0.04)) return null;
+    return groundY;
+  }
+
+  computeSteeredDirection(desiredX, desiredZ, allowDrop = false) {
+    const len = Math.hypot(desiredX, desiredZ);
+    if (len < 0.0001) return { x: 0, z: 0 };
+    const dirX = desiredX / len;
+    const dirZ = desiredZ / len;
+    const baseAngle = Math.atan2(dirZ, dirX);
+    const maxDrop = allowDrop ? 0.85 : 0.52;
+    const turn = this.avoidTurnDir;
+
+    const offsets = [
+      0,
+      turn * 0.55, -turn * 0.55,
+      turn * 1.1, -turn * 1.1,
+      turn * 1.65, -turn * 1.65,
+      turn * 2.25, -turn * 2.25
+    ];
+
+    for (let i = 0; i < offsets.length; i++) {
+      const ang = baseAngle + offsets[i];
+      const cx = Math.cos(ang);
+      const cz = Math.sin(ang);
+
+      const y1 = this.isWalkablePosition(this.position.x + cx * 0.72, this.position.z + cz * 0.72, this.position.y, maxDrop);
+      if (y1 === null) continue;
+
+      const y2 = this.isWalkablePosition(this.position.x + cx * 1.32, this.position.z + cz * 1.32, y1, maxDrop);
+      if (y2 !== null) {
+        return { x: cx, z: cz };
+      }
+    }
+
+    // Fallback: check single-step near clearance so tight corners still slide
+    for (let i = 0; i < offsets.length; i++) {
+      const ang = baseAngle + offsets[i];
+      const cx = Math.cos(ang);
+      const cz = Math.sin(ang);
+      if (this.isWalkablePosition(this.position.x + cx * 0.55, this.position.z + cz * 0.55, this.position.y, maxDrop) !== null) {
+        return { x: cx, z: cz };
+      }
+    }
+
+    return { x: dirX, z: dirZ };
+  }
+
+  isRayOccludedByBoxes(origin, target, maxDistFromTarget = Infinity) {
+    const dir = this._tmpVecC.copy(target).sub(origin);
+    const totalDist = dir.length();
+    if (totalDist < 0.2) return false;
+    dir.divideScalar(totalDist);
+    this._tmpRay.set(origin, dir);
+
+    for (let i = 0; i < this.occlusionBoxes.length; i++) {
+      const hit = this._tmpRay.intersectBox(this.occlusionBoxes[i], this._tmpVecA);
+      if (hit) {
+        const hitDist = origin.distanceTo(hit);
+        if (hitDist > 0.1 && hitDist < totalDist - 0.25 && (totalDist - hitDist) <= maxDistFromTarget) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  isRayOccludedByMap(origin, target) {
+    const occluders = (this.map.occluderMeshes && this.map.occluderMeshes.length > 0)
+      ? this.map.occluderMeshes
+      : this.map.colliderMeshes;
+    const dir = this._tmpVecC.copy(target).sub(origin);
+    const dist = dir.length();
+    if (dist < 0.2) return false;
+    dir.divideScalar(dist);
+    this.raycaster.set(origin, dir);
+    this.raycaster.near = 0.15;
+    this.raycaster.far = dist;
+    const hits = this.raycaster.intersectObjects(occluders, false);
+    return hits.length > 0 && hits[0].distance < dist - 0.25;
+  }
+
+  findPeekDirection(cx, cy, cz, threatEye) {
+    const toThreatX = threatEye.x - cx;
+    const toThreatZ = threatEye.z - cz;
+    const len = Math.hypot(toThreatX, toThreatZ);
+    if (len < 0.5) return null;
+
+    // Perpendicular lateral unit vector
+    const perpX = -toThreatZ / len;
+    const perpZ = toThreatX / len;
+
+    const offsets = [0.85, 1.30];
+    for (let o = 0; o < offsets.length; o++) {
+      const dist = offsets[o];
+      for (let side = -1; side <= 1; side += 2) {
+        const px = cx + perpX * side * dist;
+        const pz = cz + perpZ * side * dist;
+        const py = this.isWalkablePosition(px, pz, cy, 0.5);
+        if (py === null) continue;
+
+        const peekEye = this._tmpVecB.set(px, py + 1.35, pz);
+        if (!this.isRayOccludedByBoxes(threatEye, peekEye)) {
+          return new THREE.Vector3(perpX * side, 0, perpZ * side);
+        }
+      }
+    }
+    return null;
+  }
+
+  findBestCover(threatPos, { preferRetreat = false, maxSearchRadius = 12.0 } = {}) {
+    if (!threatPos || this.coverSources.length === 0) return null;
+
+    const threatEye = new THREE.Vector3(
+      threatPos.x,
+      threatPos.y + ((this.player && this.player.currentEyeHeight) || 1.62),
+      threatPos.z
+    );
+    const botPos = this.position;
+    const botToThreatX = threatPos.x - botPos.x;
+    const botToThreatZ = threatPos.z - botPos.z;
+    const botToThreatDist = Math.hypot(botToThreatX, botToThreatZ);
+    const dirToThreatX = botToThreatDist > 0.01 ? botToThreatX / botToThreatDist : 0;
+    const dirToThreatZ = botToThreatDist > 0.01 ? botToThreatZ / botToThreatDist : 0;
+
+    const pad = this.radius + 0.34;
+    const maxDrop = preferRetreat ? 0.90 : 0.60;
+    const minThreatDist = preferRetreat ? 3.2 : 4.2;
+    const candidates = [];
+
+    for (let i = 0; i < this.coverSources.length; i++) {
+      const src = this.coverSources[i];
+      const box = src.box;
+      const clampedX = Math.max(box.min.x, Math.min(box.max.x, botPos.x));
+      const clampedZ = Math.max(box.min.z, Math.min(box.max.z, botPos.z));
+      if (Math.hypot(clampedX - botPos.x, clampedZ - botPos.z) > maxSearchRadius + 1.5) continue;
+
+      const pts = [];
+      // 1. Point directly opposite threat around obstacle perimeter
+      const awayX = src.center.x - threatPos.x;
+      const awayZ = src.center.z - threatPos.z;
+      const awayLen = Math.hypot(awayX, awayZ);
+      if (awayLen > 0.05) {
+        const nx = awayX / awayLen;
+        const nz = awayZ / awayLen;
+        const halfX = src.size.x * 0.5 + pad;
+        const halfZ = src.size.z * 0.5 + pad;
+        const scale = Math.min(
+          Math.abs(nx) > 0.01 ? halfX / Math.abs(nx) : Infinity,
+          Math.abs(nz) > 0.01 ? halfZ / Math.abs(nz) : Infinity
+        );
+        pts.push([src.center.x + nx * scale, src.center.z + nz * scale]);
+      }
+
+      // 2. Face samples (including along-edge points for wider obstacles like bastions/retaining walls)
+      const xSteps = src.size.x > 3.2 ? [-src.size.x * 0.32, 0, src.size.x * 0.32] : [0];
+      const zSteps = src.size.z > 3.2 ? [-src.size.z * 0.32, 0, src.size.z * 0.32] : [0];
+
+      for (let k = 0; k < xSteps.length; k++) {
+        pts.push([src.center.x + xSteps[k], box.min.z - pad]);
+        pts.push([src.center.x + xSteps[k], box.max.z + pad]);
+      }
+      for (let k = 0; k < zSteps.length; k++) {
+        pts.push([box.min.x - pad, src.center.z + zSteps[k]]);
+        pts.push([box.max.x + pad, src.center.z + zSteps[k]]);
+      }
+
+      // 3. Corner-peek anchor spots
+      pts.push([box.min.x - pad, box.min.z + 0.2]);
+      pts.push([box.max.x + pad, box.min.z + 0.2]);
+      pts.push([box.min.x - pad, box.max.z - 0.2]);
+      pts.push([box.max.x + pad, box.max.z - 0.2]);
+
+      for (let p = 0; p < pts.length; p++) {
+        const cx = pts[p][0];
+        const cz = pts[p][1];
+        const distFromBot = Math.hypot(cx - botPos.x, cz - botPos.z);
+        if (distFromBot > maxSearchRadius) continue;
+
+        const distFromThreat = Math.hypot(cx - threatPos.x, cz - threatPos.z);
+        if (distFromThreat < minThreatDist) continue;
+
+        const cy = this.isWalkablePosition(cx, cz, botPos.y, maxDrop);
+        if (cy === null) continue;
+
+        // Verify obstacle height at this ground level can actually cover a crouched or standing bot
+        if (box.max.y - cy < 0.85) continue;
+
+        const standEye = new THREE.Vector3(cx, cy + 1.35, cz);
+        const crouchEye = new THREE.Vector3(cx, cy + 0.95, cz);
+
+        const standBlocked = this.isRayOccludedByBoxes(threatEye, standEye, 3.6);
+        const crouchBlocked = standBlocked || this.isRayOccludedByBoxes(threatEye, crouchEye, 3.6);
+        if (!crouchBlocked) continue;
+
+        let peekDir = null;
+        if (!preferRetreat) {
+          peekDir = this.findPeekDirection(cx, cy, cz, threatEye);
+        }
+
+        let score = 0;
+        score -= distFromBot * (preferRetreat ? 1.15 : 1.05);
+        score += standBlocked ? 4.5 : 1.5;
+
+        if (preferRetreat) {
+          score += Math.min(distFromThreat, 20.0) * 0.45;
+          // Penalize cover that requires running toward the player
+          if (distFromBot > 0.5) {
+            const moveDot = ((cx - botPos.x) / distFromBot) * dirToThreatX + ((cz - botPos.z) / distFromBot) * dirToThreatZ;
+            if (moveDot > 0.35) score -= 8.0 * moveDot;
+          }
+          // Penalize exposed midpoint on longer retreats
+          if (distFromBot > 6.0) {
+            const midX = (botPos.x + cx) * 0.5;
+            const midZ = (botPos.z + cz) * 0.5;
+            const midY = (botPos.y + cy) * 0.5;
+            if (!this.isRayOccludedByBoxes(threatEye, new THREE.Vector3(midX, midY + 1.25, midZ))) {
+              score -= 2.0;
+            }
+          }
+        } else {
+          if (peekDir) score += 4.0;
+          // Prefer tactical engagement distance (7m - 20m)
+          if (distFromThreat >= 7.0 && distFromThreat <= 20.0) score += 2.0;
+        }
+
+        candidates.push({
+          pos: new THREE.Vector3(cx, cy, cz),
+          box,
+          requiresCrouch: !standBlocked,
+          peekDir,
+          standEye,
+          crouchEye,
+          score
+        });
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.score - a.score);
+
+    // Confirm top candidates against exact 3D occluder meshes (handles rotated car geometry)
+    const verifyCount = Math.min(4, candidates.length);
+    for (let i = 0; i < verifyCount; i++) {
+      const c = candidates[i];
+      const testPoint = c.requiresCrouch ? c.crouchEye : c.standEye;
+      if (this.isRayOccludedByMap(threatEye, testPoint)) {
+        return {
+          pos: c.pos,
+          box: c.box,
+          requiresCrouch: c.requiresCrouch,
+          peekDir: c.peekDir
+        };
+      }
+    }
+    return null;
+  }
+
+  clearCover() {
+    this.coverPos = null;
+    this.coverObstacleBox = null;
+    this.coverRequiresCrouch = false;
+    this.coverPeekDir.set(0, 0, 0);
+    this.coverTimeSpent = 0;
+    this.coverPeekTimer = 0;
+    this.coverTuckTimer = 0;
+    this.isPeekingOut = false;
+  }
+
+  assignCoverSpot(spot) {
+    if (!spot) {
+      this.clearCover();
+      return false;
+    }
+    this.coverPos = spot.pos;
+    this.coverObstacleBox = spot.box;
+    this.coverRequiresCrouch = spot.requiresCrouch;
+    if (spot.peekDir) {
+      this.coverPeekDir.copy(spot.peekDir);
+    } else {
+      this.coverPeekDir.set(0, 0, 0);
+    }
+    this.coverTimeSpent = 0;
+    this.coverPeekTimer = 0;
+    this.coverTuckTimer = 0;
+    this.isPeekingOut = false;
+    return true;
+  }
+
+  isCoverValid(coverPos, threatPos, requiresCrouch) {
+    if (!coverPos || !threatPos) return false;
+    const threatEye = new THREE.Vector3(
+      threatPos.x,
+      threatPos.y + ((this.player && this.player.currentEyeHeight) || 1.62),
+      threatPos.z
+    );
+    const coverEye = new THREE.Vector3(
+      coverPos.x,
+      coverPos.y + (requiresCrouch ? 0.95 : 1.35),
+      coverPos.z
+    );
+    return this.isRayOccludedByBoxes(threatEye, coverEye, 4.0) &&
+      this.isRayOccludedByMap(threatEye, coverEye);
+  }
+
+  enterRetreat() {
+    this.state = 'RETREAT';
+    this.retreatTimer = 4.5;
+    this.retreatState = 'MOVING_TO_COVER';
+    this.coverHoldTimer = 0;
+    this.isCrouching = false;
+    this.targetLean = 0.0;
+    this.isPeekingOut = false;
+
+    const threat = this.lastSeenPos || (this.player && !this.player.isDead ? this.player.position : null);
+    if (threat) {
+      const spot = this.findBestCover(threat, { preferRetreat: true, maxSearchRadius: 28.0 });
+      this.assignCoverSpot(spot);
+    } else {
+      this.clearCover();
+    }
+  }
+
+  updateStuckDetection(dt) {
+    const speedSq = this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z;
+    if (speedSq < 1.0) {
+      this.stuckTimer = 0;
+      this.lastStuckCheckPos.copy(this.position);
+      return;
+    }
+
+    this.stuckTimer += dt;
+    if (this.stuckTimer >= 0.4) {
+      const moved = Math.hypot(
+        this.position.x - this.lastStuckCheckPos.x,
+        this.position.z - this.lastStuckCheckPos.z
+      );
+      this.lastStuckCheckPos.copy(this.position);
+      this.stuckTimer = 0;
+
+      if (moved < 0.16) {
+        this.avoidTurnDir *= -1;
+        this.strafeDir *= -1;
+        if (this.coverPos) {
+          this.clearCover();
+          this.coverCheckTimer = 0.2;
+        }
+        if (this.state === 'PATROL') {
+          this.currentWaypointIndex = (this.currentWaypointIndex + 1) % this.activeRoute.length;
+        }
+      }
+    }
+  }
+
+  // =========================================================================
   // FSM BEHAVIORS
   // =========================================================================
   updatePatrol(dt) {
     this.isCrouching = false;
+    this.clearCover();
 
     // Handle tactical pause at vantage point (peeking before pushing)
     if (this.pauseAtWaypointTimer > 0) {
@@ -588,9 +1126,9 @@ export class Bot {
     }
 
     const targetWp = this.activeRoute[this.currentWaypointIndex];
-    const toWp = targetWp.clone().sub(this.position);
-    toWp.y = 0;
-    const dist = toWp.length();
+    const toWpX = targetWp.x - this.position.x;
+    const toWpZ = targetWp.z - this.position.z;
+    const dist = Math.hypot(toWpX, toWpZ);
 
     if (dist < 1.4) {
       this.currentWaypointIndex++;
@@ -607,115 +1145,383 @@ export class Bot {
         this.pauseAtWaypointTimer = 1.2 + Math.random() * 0.8;
       }
     } else {
-      toWp.normalize();
-      const targetYaw = Math.atan2(-toWp.x, -toWp.z);
-      this.yaw = THREE.MathUtils.lerp(this.yaw, targetYaw, 4.5 * dt);
-      this.velocity.x = toWp.x * this.walkSpeed;
-      this.velocity.z = toWp.z * this.walkSpeed;
+      const steered = this.computeSteeredDirection(toWpX, toWpZ, true);
+      const targetYaw = Math.atan2(-steered.x, -steered.z);
+      this.yaw = this.lerpAngle(this.yaw, targetYaw, 5.0 * dt);
+      this.velocity.x = steered.x * this.walkSpeed;
+      this.velocity.z = steered.z * this.walkSpeed;
     }
   }
 
   updateInvestigate(dt) {
     this.isCrouching = false;
+    this.clearCover();
     const target = this.investigatePos || this.lastSeenPos;
     if (!target) {
       this.state = 'PATROL';
       return;
     }
 
-    const toTarget = target.clone().sub(this.position);
-    toTarget.y = 0;
-    const dist = toTarget.length();
+    const toTargetX = target.x - this.position.x;
+    const toTargetZ = target.z - this.position.z;
+    const dist = Math.hypot(toTargetX, toTargetZ);
 
     if (dist < 1.8) {
       this.investigatePos = null;
       this.lastSeenPos = null;
       this.state = 'PATROL';
     } else {
-      toTarget.normalize();
-      const targetYaw = Math.atan2(-toTarget.x, -toTarget.z);
-      this.yaw = THREE.MathUtils.lerp(this.yaw, targetYaw, 6.0 * dt);
-      this.velocity.x = toTarget.x * this.sprintSpeed;
-      this.velocity.z = toTarget.z * this.sprintSpeed;
+      const steered = this.computeSteeredDirection(toTargetX, toTargetZ, true);
+      const targetYaw = Math.atan2(-steered.x, -steered.z);
+      this.yaw = this.lerpAngle(this.yaw, targetYaw, 6.0 * dt);
+      this.velocity.x = steered.x * this.sprintSpeed;
+      this.velocity.z = steered.z * this.sprintSpeed;
     }
   }
 
   updateCombat(dt) {
-    // 1. Aim Tracking
-    const toPlayer = this.player.position.clone().sub(this.position);
-    const playerDist = toPlayer.length();
-    toPlayer.y = 0;
-    toPlayer.normalize();
+    // 1. Aim Tracking (shortest-angle wrap prevents 360 spin across +-PI)
+    const toPlayerX = this.player.position.x - this.position.x;
+    const toPlayerZ = this.player.position.z - this.position.z;
+    const playerDist = Math.hypot(toPlayerX, this.player.position.y - this.position.y, toPlayerZ);
+    const horizDist = Math.hypot(toPlayerX, toPlayerZ);
+    const dirX = horizDist > 0.001 ? toPlayerX / horizDist : 0;
+    const dirZ = horizDist > 0.001 ? toPlayerZ / horizDist : -1;
 
-    const targetYaw = Math.atan2(-toPlayer.x, -toPlayer.z);
-    this.yaw = THREE.MathUtils.lerp(this.yaw, targetYaw, this.aimSpeed * dt);
+    const targetYaw = Math.atan2(-dirX, -dirZ);
+    this.yaw = this.lerpAngle(this.yaw, targetYaw, this.aimSpeed * dt);
 
-    // 2. Health & Cover Retreat Evaluation
-    if (this.health < 35 && playerDist > 8.0) {
-      this.state = 'RETREAT';
-      this.retreatTimer = 2.4;
+    // 2. Low-Health Retreat / Seek Cover Evaluation
+    if (this.health <= this.lowHealthThreshold && this.retreatCooldown <= 0) {
+      this.enterRetreat();
       return;
     }
 
-    // 3. Tactical Movement (Distance Management & Strafing)
-    this.strafeTimer -= dt;
-    if (this.strafeTimer <= 0) {
-      this.strafeDir *= -1;
-      this.strafeTimer = 0.7 + Math.random() * 0.8;
-      // 30% chance to drop into tactical crouch during spray
-      this.isCrouching = (Math.random() < 0.35);
+    // 3. Tactical Cover Acquisition & Validation
+    this.coverCheckTimer -= dt;
+    if (this.coverPos) {
+      this.coverTimeSpent += dt;
+      if (playerDist < 4.5 || !this.isCoverValid(this.coverPos, this.player.position, this.coverRequiresCrouch)) {
+        this.clearCover();
+        this.coverCheckTimer = 0.6;
+      } else if (this.coverTimeSpent > 6.5 && !this.hasLineOfSight && this.lostSightTimer > 1.5) {
+        this.clearCover();
+        this.coverCheckTimer = 0.5;
+      }
     }
 
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-
-    // Dynamic distance control
-    let pushMult = 0;
-    if (playerDist > 22.0) {
-      pushMult = 0.7; // Advance if too far
-    } else if (playerDist < 6.0) {
-      pushMult = -0.8; // Backpedal if too close
+    if (!this.coverPos && this.coverCheckTimer <= 0) {
+      this.coverCheckTimer = 0.55 + Math.random() * 0.30;
+      if (playerDist > 5.5) {
+        const spot = this.findBestCover(this.player.position, { preferRetreat: false, maxSearchRadius: 9.5 });
+        if (spot) {
+          this.assignCoverSpot(spot);
+        }
+      }
     }
 
-    if (this.targetLean !== 0.0) {
-      // Behind cover holding peek: hold ground and don't run into obstacles
-      this.velocity.x = 0;
-      this.velocity.z = 0;
+    // 4. Movement: Cover-Peek Tactics OR Active Gunfight Strafing
+    if (this.coverPos) {
+      this.executeCombatCoverMovement(dt, dirX, dirZ, playerDist);
     } else {
-      const curSpeed = this.isCrouching ? (this.strafeSpeed * 0.5) : this.strafeSpeed;
-      this.velocity.x = (right.x * (curSpeed * this.strafeDir)) + (forward.x * (this.walkSpeed * pushMult));
-      this.velocity.z = (right.z * (curSpeed * this.strafeDir)) + (forward.z * (this.walkSpeed * pushMult));
+      this.executeCombatStrafeMovement(dt, playerDist);
     }
 
-    // 4. Ballistics Firing
+    // 5. Ballistics Firing
     if (this.fireCooldown <= 0 && this.reactionTimer <= 0) {
-      // Only fire if crosshair is reasonably aligned and we have clear sight
-      const yawDelta = Math.abs(this.yaw - targetYaw);
+      const yawDelta = Math.abs(this.angleDiff(this.yaw, targetYaw));
       if (yawDelta < 0.45 && this.hasLineOfSight) {
         this.fireBurst();
       }
     }
   }
 
-  updateRetreat(dt) {
-    this.retreatTimer -= dt;
-    this.isCrouching = false;
+  executeCombatCoverMovement(dt, dirToPlayerX, dirToPlayerZ, playerDist) {
+    const toCoverX = this.coverPos.x - this.position.x;
+    const toCoverZ = this.coverPos.z - this.position.z;
+    const distToCover = Math.hypot(toCoverX, toCoverZ);
 
-    if (this.retreatTimer <= 0 || !this.lastSeenPos) {
-      this.state = 'COMBAT';
+    if (distToCover > 0.75 && !this.isPeekingOut) {
+      // Move into cover while weaving slightly if exposed
+      this.isCrouching = false;
+      const steered = this.computeSteeredDirection(toCoverX, toCoverZ, false);
+      let moveX = steered.x * this.walkSpeed;
+      let moveZ = steered.z * this.walkSpeed;
+
+      if (this.hasLineOfSight) {
+        this.strafeTimer -= dt;
+        if (this.strafeTimer <= 0) {
+          this.strafeDir *= -1;
+          this.strafeTimer = 0.35 + Math.random() * 0.35;
+        }
+        const perpX = -steered.z;
+        const perpZ = steered.x;
+        const probeX = this.position.x + perpX * this.strafeDir * 0.85;
+        const probeZ = this.position.z + perpZ * this.strafeDir * 0.85;
+        if (this.isWalkablePosition(probeX, probeZ, this.position.y, 0.5) !== null) {
+          moveX += perpX * this.strafeDir * 1.4;
+          moveZ += perpZ * this.strafeDir * 1.4;
+        }
+      }
+
+      this.velocity.x = moveX;
+      this.velocity.z = moveZ;
       return;
     }
 
-    // Run away from player's last known location toward safety
-    const away = this.position.clone().sub(this.lastSeenPos);
-    away.y = 0;
-    away.normalize();
+    // At cover: alternate between tucking behind obstacle during cooldown and peeking out to fire
+    if (this.coverTuckTimer > 0) {
+      this.coverTuckTimer -= dt;
+    }
+    if (this.coverPeekTimer > 0) {
+      this.coverPeekTimer -= dt;
+    }
 
-    const targetYaw = Math.atan2(-away.x, -away.z);
-    this.yaw = THREE.MathUtils.lerp(this.yaw, targetYaw, 5.0 * dt);
+    const readyToShoot = this.fireCooldown <= 0.12 && this.reactionTimer <= 0;
 
-    this.velocity.x = away.x * this.sprintSpeed;
-    this.velocity.z = away.z * this.sprintSpeed;
+    if (!this.isPeekingOut && readyToShoot && this.coverTuckTimer <= 0) {
+      this.isPeekingOut = true;
+      this.isCrouching = false;
+      this.coverPeekTimer = 0.85 + Math.random() * 0.35;
+      this.checkLineOfSight();
+      this.losTimer = 0.05;
+    } else if (this.isPeekingOut && (this.fireCooldown > 0.25 || this.coverPeekTimer <= 0)) {
+      this.isPeekingOut = false;
+      this.coverTuckTimer = 0.38 + Math.random() * 0.25;
+    }
+
+    if (this.isPeekingOut) {
+      this.isCrouching = false;
+      if (this.hasLineOfSight) {
+        // Already have sight (e.g. via tactical lean or over low cover): hold peak angle or micro-strafe
+        if (this.targetLean !== 0.0) {
+          this.velocity.set(0, 0, 0);
+        } else {
+          this.strafeTimer -= dt;
+          if (this.strafeTimer <= 0) {
+            this.strafeDir *= -1;
+            this.strafeTimer = 0.35 + Math.random() * 0.3;
+          }
+          const rightX = Math.cos(this.yaw);
+          const rightZ = -Math.sin(this.yaw);
+          const pX = this.position.x + rightX * this.strafeDir * 0.75;
+          const pZ = this.position.z + rightZ * this.strafeDir * 0.75;
+          if (this.isWalkablePosition(pX, pZ, this.position.y, 0.5) !== null && distToCover < 1.2) {
+            this.velocity.x = rightX * this.strafeDir * (this.strafeSpeed * 0.7);
+            this.velocity.z = rightZ * this.strafeDir * (this.strafeSpeed * 0.7);
+          } else {
+            this.velocity.set(0, 0, 0);
+          }
+        }
+      } else if (this.coverPeekDir.lengthSq() > 0.1 && distToCover < 1.55) {
+        // Step laterally out around the obstacle edge to peek
+        const peekTargetX = this.coverPos.x + this.coverPeekDir.x * 1.25;
+        const peekTargetZ = this.coverPos.z + this.coverPeekDir.z * 1.25;
+        const dx = peekTargetX - this.position.x;
+        const dz = peekTargetZ - this.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.15 && this.isWalkablePosition(this.position.x + (dx / d) * 0.6, this.position.z + (dz / d) * 0.6, this.position.y, 0.5) !== null) {
+          this.velocity.x = (dx / d) * this.strafeSpeed;
+          this.velocity.z = (dz / d) * this.strafeSpeed;
+        } else {
+          this.velocity.set(0, 0, 0);
+        }
+      } else if (this.coverRequiresCrouch && this.coverPeekTimer > 0.65) {
+        this.velocity.set(0, 0, 0);
+      } else {
+        // Cover angle blocked both ways; drop cover and strafe normally
+        this.clearCover();
+        this.executeCombatStrafeMovement(dt, playerDist);
+      }
+    } else {
+      // Tuck back behind cover anchor and crouch if behind waist-high or full cover during pause
+      this.isCrouching = this.coverRequiresCrouch || (this.coverTuckTimer > 0.15);
+      if (distToCover > 0.22) {
+        const steered = this.computeSteeredDirection(toCoverX, toCoverZ, false);
+        this.velocity.x = steered.x * this.strafeSpeed;
+        this.velocity.z = steered.z * this.strafeSpeed;
+      } else {
+        this.velocity.set(0, 0, 0);
+      }
+    }
+  }
+
+  executeCombatStrafeMovement(dt, playerDist) {
+    this.strafeTimer -= dt;
+    if (this.strafeTimer <= 0) {
+      this.strafeDir *= -1;
+      this.strafeTimer = 0.38 + Math.random() * 0.55;
+      // Short tactical crouch-dips make headshot tracking harder without staying slow for long
+      this.isCrouching = (Math.random() < 0.22);
+    }
+
+    const rightX = Math.cos(this.yaw);
+    const rightZ = -Math.sin(this.yaw);
+    const forwardX = -Math.sin(this.yaw);
+    const forwardZ = -Math.cos(this.yaw);
+
+    // Dynamic distance management
+    let pushMult = 0;
+    if (playerDist > 21.0) {
+      pushMult = 0.7;
+    } else if (playerDist < 5.5) {
+      pushMult = -0.8;
+    }
+
+    // Probe lateral strafe path so bot doesn't grind walls or step off 1.6m ledges
+    let lateralMult = this.strafeDir;
+    const probeDist = 0.95;
+    let probeX = this.position.x + rightX * lateralMult * probeDist;
+    let probeZ = this.position.z + rightZ * lateralMult * probeDist;
+
+    if (this.isWalkablePosition(probeX, probeZ, this.position.y, 0.50) === null) {
+      lateralMult = -this.strafeDir;
+      probeX = this.position.x + rightX * lateralMult * probeDist;
+      probeZ = this.position.z + rightZ * lateralMult * probeDist;
+
+      if (this.isWalkablePosition(probeX, probeZ, this.position.y, 0.50) !== null) {
+        this.strafeDir = lateralMult;
+        this.strafeTimer = 0.45 + Math.random() * 0.4;
+      } else {
+        lateralMult = 0;
+      }
+    }
+
+    const curSpeed = this.isCrouching ? (this.strafeSpeed * 0.62) : this.strafeSpeed;
+    let vx = (rightX * curSpeed * lateralMult) + (forwardX * this.walkSpeed * pushMult);
+    let vz = (rightZ * curSpeed * lateralMult) + (forwardZ * this.walkSpeed * pushMult);
+
+    // Ensure forward/back push also respects ledge/wall safety
+    if (Math.hypot(vx, vz) > 0.2) {
+      const lookX = this.position.x + (vx / Math.hypot(vx, vz)) * 0.75;
+      const lookZ = this.position.z + (vz / Math.hypot(vx, vz)) * 0.75;
+      if (this.isWalkablePosition(lookX, lookZ, this.position.y, 0.52) === null) {
+        const steered = this.computeSteeredDirection(vx, vz, false);
+        const mag = Math.hypot(vx, vz);
+        vx = steered.x * mag;
+        vz = steered.z * mag;
+      }
+    }
+
+    this.velocity.x = vx;
+    this.velocity.z = vz;
+  }
+
+  updateRetreat(dt) {
+    this.retreatTimer -= dt;
+
+    const threat = this.lastSeenPos || (this.player && !this.player.isDead ? this.player.position : null);
+    if (this.retreatTimer <= 0 || !threat) {
+      this.retreatCooldown = 4.5;
+      this.state = threat ? 'COMBAT' : 'PATROL';
+      this.retreatState = null;
+      return;
+    }
+
+    if (this.retreatState === 'IN_COVER') {
+      this.coverHoldTimer -= dt;
+      this.isCrouching = true;
+      this.velocity.set(0, 0, 0);
+
+      // Keep eyes aimed toward threat's direction
+      const toThreatX = threat.x - this.position.x;
+      const toThreatZ = threat.z - this.position.z;
+      const targetYaw = Math.atan2(-toThreatX, -toThreatZ);
+      this.yaw = this.lerpAngle(this.yaw, targetYaw, this.aimSpeed * dt);
+
+      // If player flanked and broke our cover, either reposition to new cover or fight back
+      if (this.hasLineOfSight) {
+        if (this.retreatTimer > 1.8 && this.coverReevalCooldown <= 0) {
+          this.coverReevalCooldown = 1.0;
+          const newSpot = this.findBestCover(threat, { preferRetreat: true, maxSearchRadius: 16.0 });
+          if (newSpot && (!this.coverPos || newSpot.pos.distanceTo(this.coverPos) > 1.5)) {
+            this.assignCoverSpot(newSpot);
+            this.retreatState = 'MOVING_TO_COVER';
+            this.isCrouching = false;
+            return;
+          }
+        }
+        this.retreatCooldown = 4.5;
+        this.retreatState = null;
+        this.state = 'COMBAT';
+        return;
+      }
+
+      if (this.coverHoldTimer <= 0) {
+        // Hold finished: transition to COMBAT while keeping coverPos so bot peeks from cover
+        this.retreatCooldown = 4.5;
+        this.retreatState = null;
+        this.state = 'COMBAT';
+      }
+      return;
+    }
+
+    // 'MOVING_TO_COVER'
+    this.isCrouching = false;
+    this.coverCheckTimer -= dt;
+    if ((!this.coverPos || !this.isCoverValid(this.coverPos, threat, this.coverRequiresCrouch)) && this.coverCheckTimer <= 0) {
+      this.coverCheckTimer = 0.45;
+      const spot = this.findBestCover(threat, { preferRetreat: true, maxSearchRadius: 28.0 });
+      this.assignCoverSpot(spot);
+    }
+
+    let desiredX;
+    let desiredZ;
+    let distToCover = Infinity;
+
+    if (this.coverPos) {
+      desiredX = this.coverPos.x - this.position.x;
+      desiredZ = this.coverPos.z - this.position.z;
+      distToCover = Math.hypot(desiredX, desiredZ);
+
+      if (distToCover <= 0.75 || (!this.hasLineOfSight && distToCover <= 1.35)) {
+        this.retreatState = 'IN_COVER';
+        this.coverHoldTimer = 1.4 + Math.random() * 0.8;
+        this.velocity.set(0, 0, 0);
+        return;
+      }
+    } else {
+      // Fallback: steer away from threat instead of walking straight into walls
+      desiredX = this.position.x - threat.x;
+      desiredZ = this.position.z - threat.z;
+    }
+
+    const steered = this.computeSteeredDirection(desiredX, desiredZ, true);
+
+    // Add evasive lateral weave if still under fire while running to cover
+    let moveX = steered.x * this.sprintSpeed;
+    let moveZ = steered.z * this.sprintSpeed;
+    if (this.hasLineOfSight) {
+      this.strafeTimer -= dt;
+      if (this.strafeTimer <= 0) {
+        this.strafeDir *= -1;
+        this.strafeTimer = 0.32 + Math.random() * 0.25;
+      }
+      const perpX = -steered.z;
+      const perpZ = steered.x;
+      const weaveProbeX = this.position.x + perpX * this.strafeDir * 0.8;
+      const weaveProbeZ = this.position.z + perpZ * this.strafeDir * 0.8;
+      if (this.isWalkablePosition(weaveProbeX, weaveProbeZ, this.position.y, 0.55) !== null) {
+        moveX += perpX * this.strafeDir * 1.6;
+        moveZ += perpZ * this.strafeDir * 1.6;
+      }
+
+      // Look back at threat and fire suppressive bursts while retreating if seen
+      const toThreatX = threat.x - this.position.x;
+      const toThreatZ = threat.z - this.position.z;
+      const threatYaw = Math.atan2(-toThreatX, -toThreatZ);
+      this.yaw = this.lerpAngle(this.yaw, threatYaw, this.aimSpeed * dt);
+
+      if (this.fireCooldown <= 0 && this.reactionTimer <= 0 && Math.abs(this.angleDiff(this.yaw, threatYaw)) < 0.45) {
+        this.fireBurst();
+      }
+    } else {
+      const moveYaw = Math.atan2(-steered.x, -steered.z);
+      this.yaw = this.lerpAngle(this.yaw, moveYaw, 5.5 * dt);
+    }
+
+    this.velocity.x = moveX;
+    this.velocity.z = moveZ;
   }
 
   // =========================================================================
@@ -759,17 +1565,17 @@ export class Bot {
     const hitsChest = rayChest.intersectObjects(this.map.colliderMeshes, false);
     const chestVisible = (hitsChest.length === 0 || hitsChest[0].distance >= distChest - 0.25);
 
-    // 3. ~75% Target Accuracy
-    const willHit = Math.random() < 0.75;
+    // 3. Difficulty-scaled target accuracy
+    const willHit = Math.random() < this.aimAccuracy;
 
     let targetPos;
     if (willHit && (headVisible || chestVisible)) {
-      // 75% ACCURATE HIT: Target visible parts of player with slight natural jitter inside hitbox
+      // Accurate hit: target visible parts of player with slight natural jitter inside hitbox
       let targetHead = false;
       if (headVisible && !chestVisible) {
         targetHead = true;
       } else if (headVisible && chestVisible) {
-        targetHead = (Math.random() < 0.22); // 22% headshot chance
+        targetHead = (Math.random() < this.headshotChance);
       }
 
       if (targetHead) {
@@ -934,6 +1740,8 @@ export class Bot {
     const stepHeight = 0.4;
     const currentH = this.height;
 
+    let hitWall = false;
+
     // 1. Move X
     const dx = this.velocity.x * dt;
     if (Math.abs(dx) > 0.00001) {
@@ -951,12 +1759,12 @@ export class Bot {
         if (dx > 0) {
           if (this.position.x + r <= box.min.x + 0.1 && targetX + r > box.min.x) {
             targetX = box.min.x - r;
-            this.strafeDir *= -1;
+            hitWall = true;
           }
         } else if (dx < 0) {
           if (this.position.x - r >= box.max.x - 0.1 && targetX - r < box.max.x) {
             targetX = box.max.x + r;
-            this.strafeDir *= -1;
+            hitWall = true;
           }
         }
       }
@@ -980,16 +1788,20 @@ export class Bot {
         if (dz > 0) {
           if (this.position.z + r <= box.min.z + 0.1 && targetZ + r > box.min.z) {
             targetZ = box.min.z - r;
-            this.strafeDir *= -1;
+            hitWall = true;
           }
         } else if (dz < 0) {
           if (this.position.z - r >= box.max.z - 0.1 && targetZ - r < box.max.z) {
             targetZ = box.max.z + r;
-            this.strafeDir *= -1;
+            hitWall = true;
           }
         }
       }
       this.position.z = targetZ;
+    }
+
+    if (hitWall) {
+      this.strafeDir *= -1;
     }
 
     // 3. Ground support
@@ -1043,11 +1855,22 @@ export class Bot {
 
     if (attackerPosition) {
       this.lastSeenPos = attackerPosition.clone();
-      this.state = 'COMBAT';
-      // Snap aim toward attacker
-      const toAttacker = attackerPosition.clone().sub(this.position);
-      toAttacker.y = 0;
-      this.yaw = Math.atan2(-toAttacker.x, -toAttacker.z);
+      if (this.state !== 'RETREAT') {
+        if (this.state !== 'COMBAT') {
+          this.reactionTimer = this.reactionDelay;
+        }
+        this.state = 'COMBAT';
+        // Snap aim toward attacker
+        const toAttacker = attackerPosition.clone().sub(this.position);
+        toAttacker.y = 0;
+        this.yaw = Math.atan2(-toAttacker.x, -toAttacker.z);
+        // Trigger reactive strafe juke when hit
+        this.strafeTimer = Math.min(this.strafeTimer, 0.12);
+      } else if (this.retreatState === 'IN_COVER') {
+        // Cover was compromised from a new angle: re-seek cover immediately
+        this.clearCover();
+        this.coverCheckTimer = 0;
+      }
     }
 
     // Flinch effect
@@ -1056,6 +1879,8 @@ export class Bot {
 
     if (this.health <= 0) {
       this.die(isHeadshot);
+    } else if (this.health <= this.lowHealthThreshold && this.state !== 'RETREAT' && this.retreatCooldown <= 0) {
+      this.enterRetreat();
     }
   }
 
@@ -1082,10 +1907,22 @@ export class Bot {
     this.lastSeenPos = null;
     this.investigatePos = null;
     this.hasLineOfSight = false;
+    this.reactionTimer = 0.0;
+    this.fireCooldown = 0;
+    this.burstCount = 0;
     this.targetLean = 0.0;
     this.currentLean = 0.0;
     this.isCrouching = false;
     this.yaw = Math.PI;
+    this.retreatTimer = 0;
+    this.retreatCooldown = 0;
+    this.retreatState = null;
+    this.coverCheckTimer = 0;
+    this.coverHoldTimer = 0;
+    this.coverReevalCooldown = 0;
+    this.stuckTimer = 0;
+    this.lastStuckCheckPos.copy(this.position);
+    this.clearCover();
 
     this.root.rotation.set(0, this.yaw, 0);
     this.root.position.copy(this.position);

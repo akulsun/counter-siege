@@ -98,8 +98,22 @@ export function getWeaponSilhouette(weaponKey) {
   return `<span class="kill-weapon-text">${weaponKey}</span>`;
 }
 
+let activeUIController = null;
+
+/**
+ * Triggers the crosshair hitmarker through the active UIController instance.
+ * Falls back gracefully if called before UIController is constructed.
+ */
+export function triggerHitmarker(isHeadshot = false, isKill = false) {
+  if (activeUIController) {
+    activeUIController.showHitmarker(isHeadshot, isKill);
+  }
+}
+
 export class UIController {
   constructor() {
+    activeUIController = this;
+
     // Top Banner
     this.scorePlayerEl = document.getElementById('score-player');
     this.scoreEnemyEl = document.getElementById('score-enemy');
@@ -109,11 +123,19 @@ export class UIController {
     // Kill Feed
     this.killfeedEl = document.getElementById('killfeed');
 
-    // Crosshair
+    // Crosshair & Hitmarker
     this.chTop = document.getElementById('ch-top');
     this.chBottom = document.getElementById('ch-bottom');
     this.chLeft = document.getElementById('ch-left');
     this.chRight = document.getElementById('ch-right');
+    this.crosshairContainer = document.getElementById('crosshair-container');
+    this.chDot = this.crosshairContainer
+      ? this.crosshairContainer.querySelector('.ch-dot')
+      : (typeof document !== 'undefined' ? document.querySelector('.ch-dot') : null);
+    this.hitmarkerEl = null;
+    this._hitmarkerTimeout = null;
+    this._hitmarkerState = { active: false, isHeadshot: false, isKill: false };
+    this.ensureHitmarkerSetup();
 
     // Vitals
     this.healthEl = document.getElementById('hud-health');
@@ -191,9 +213,31 @@ export class UIController {
     this.fpsDotEl = document.getElementById('fps-dot');
 
     // Graphics Quality Preset Buttons
-    this.presetButtons = document.querySelectorAll('.btn-preset');
+    this.presetButtons = document.querySelectorAll('.btn-preset[data-quality]');
     this.valGraphics = document.getElementById('val-graphics');
     this.checkShowFps = document.getElementById('check-show-fps');
+
+    // Bot Difficulty Preset Controls
+    this.difficultyButtons = [];
+    this.valBotDifficulty = null;
+    this.descBotDifficulty = null;
+    this.ensureBotDifficultyUI();
+
+    // Crosshair Customization Controls
+    this.crosshairSwatchButtons = [];
+    this.inputCrosshairColor = null;
+    this.valCrosshairColor = null;
+    this.sliderCrosshairSize = null;
+    this.numCrosshairSize = null;
+    this.valCrosshairSize = null;
+    this.sliderCrosshairThickness = null;
+    this.numCrosshairThickness = null;
+    this.valCrosshairThickness = null;
+    this.sliderCrosshairGap = null;
+    this.numCrosshairGap = null;
+    this.valCrosshairGap = null;
+    this.crosshairPreviewEls = null;
+    this.ensureCrosshairSettingsUI();
 
     // DOM Caching to eliminate layout thrashing
     this._lastTimerStr = '';
@@ -207,30 +251,83 @@ export class UIController {
     this.playerScore = 0;
     this.enemyScore = 0;
 
+    // Player Callsign & Scoreboard State
+    this._playerNameStorageKey = 'counter_siege_player_name_v1';
+    this.localPlayerName = this.loadSavedPlayerName();
+    this.remotePlayerName = 'CRIMSON BOT';
+    this.localTeam = 'blue';
+    this.remoteTeam = 'red';
+    this._playerNameCallbacks = [];
+    this._lobbyCallbacks = {};
+    this._lobbyRoomCode = null;
+    this._copyCodeTimers = new WeakMap();
+    this.scoreboardEl = null;
+    this.scoreboardRowsEl = null;
+    this.scoreboardModeEl = null;
+    this.scoreboardScoreEl = null;
+    this.scoreboardFooterEl = null;
+    this.scoreboardVisible = false;
+    this.scoreboardState = {
+      mode: 'BOT DUEL',
+      roomCode: null,
+      isP2P: false,
+      localPlayer: {
+        name: this.localPlayerName || 'PLAYER',
+        kills: 0,
+        deaths: 0,
+        ping: 0,
+        role: 'YOU',
+        team: 'blue'
+      },
+      remotePlayer: {
+        name: 'CRIMSON BOT',
+        kills: 0,
+        deaths: 0,
+        ping: 0,
+        role: 'BOT',
+        team: 'red'
+      }
+    };
+
+    this.ensureKillFeedSetup();
+    this.ensureScoreboardSetup();
+    this.ensureCallsignUI();
+    this.ensureMultiplayerLobbyUI();
+    this.setupScoreboardListeners();
     this.setupWeaponSelectListeners();
     this.setupOptionsListeners();
   }
 
   showHUD(visible) {
     if (this.hudLayer) this.hudLayer.style.display = visible ? 'block' : 'none';
+    if (!visible) {
+      this.clearHitmarker();
+      this.showScoreboard(false);
+    }
+    const showFps = Boolean(settingsManager.get().showFps);
     if (this.fpsCounterEl) {
-      const showFps = settingsManager.get().showFps;
       this.fpsCounterEl.style.display = (visible && showFps) ? 'flex' : 'none';
+    }
+    if (this.killfeedEl) {
+      this.killfeedEl.style.top = (visible && showFps) ? '60px' : '20px';
     }
   }
 
   showMainMenu(visible) {
     if (this.mainMenu) this.mainMenu.style.display = visible ? 'flex' : 'none';
+    if (visible) this.showScoreboard(false);
   }
 
   showPauseMenu(visible) {
     if (this.pauseMenu) this.pauseMenu.style.display = visible ? 'flex' : 'none';
+    if (visible) this.showScoreboard(false);
   }
 
   showOptionsModal(visible, returnTo = 'main') {
     if (!this.optionsModal) return;
 
     if (visible) {
+      this.showScoreboard(false);
       this.optionsReturnTo = returnTo;
       if (returnTo === 'main') {
         this.showMainMenu(false);
@@ -258,6 +355,14 @@ export class UIController {
     }
   }
 
+  isHUDVisible() {
+    return Boolean(this.hudLayer && this.hudLayer.style.display !== 'none');
+  }
+
+  isMainMenuOpen() {
+    return Boolean(this.mainMenu && this.mainMenu.style.display !== 'none');
+  }
+
   isOptionsOpen() {
     return Boolean(this.optionsModal && this.optionsModal.style.display === 'flex');
   }
@@ -266,8 +371,442 @@ export class UIController {
     return Boolean(this.pauseMenu && this.pauseMenu.style.display === 'flex');
   }
 
+  isWeaponSelectOpen() {
+    return Boolean(this.weaponSelectModal && this.weaponSelectModal.style.display === 'flex');
+  }
+
+  isGameOverOpen() {
+    return Boolean(this.gameOverModal && this.gameOverModal.style.display === 'flex');
+  }
+
+  ensureBotDifficultyUI() {
+    if (typeof document === 'undefined') return;
+
+    if (!document.getElementById('bot-difficulty-dynamic-styles') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'bot-difficulty-dynamic-styles';
+      style.textContent = `
+        #options-modal .options-card,
+        #main-menu .menu-card {
+          max-height: calc(100vh - 36px);
+          overflow-y: auto;
+        }
+        .bot-difficulty-bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          background: rgba(255, 255, 255, 0.025);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 10px;
+          padding: 8px 12px;
+        }
+        .bot-difficulty-label {
+          font-family: var(--font-display);
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+          color: var(--text-secondary);
+          white-space: nowrap;
+        }
+        .bot-difficulty-pills {
+          display: flex;
+          gap: 6px;
+          flex: 1;
+          max-width: 260px;
+        }
+        .bot-difficulty-pills .btn-preset {
+          padding: 6px 10px;
+          font-size: 11px;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    // 1. Options Modal setting group
+    if (this.optionsModal && !document.getElementById('bot-difficulty-setting-group')) {
+      const optionsBody = this.optionsModal.querySelector('.options-body');
+      if (optionsBody) {
+        const group = document.createElement('div');
+        group.className = 'setting-group';
+        group.id = 'bot-difficulty-setting-group';
+        group.innerHTML = `
+          <div class="setting-header">
+            <div class="setting-label-wrap">
+              <span class="setting-name">Bot Difficulty</span>
+              <span class="setting-desc" id="desc-bot-difficulty">Reaction: 240ms • Accuracy: 75% • Speed: Standard</span>
+            </div>
+            <div class="setting-val-display" id="val-bot-difficulty">Medium</div>
+          </div>
+          <div class="setting-control-row" style="gap: 8px;">
+            <button type="button" class="btn-preset" data-difficulty="easy" id="preset-bot-easy">Easy</button>
+            <button type="button" class="btn-preset active" data-difficulty="medium" id="preset-bot-medium">Medium</button>
+            <button type="button" class="btn-preset" data-difficulty="hard" id="preset-bot-hard">Hard</button>
+          </div>
+        `;
+        optionsBody.appendChild(group);
+      }
+    }
+
+    // 2. Main Menu compact difficulty selector right under Play vs Bot
+    if (this.mainMenu && !document.getElementById('main-bot-difficulty')) {
+      const btnPlayBot = document.getElementById('btn-play-bot');
+      if (btnPlayBot && btnPlayBot.parentElement) {
+        const bar = document.createElement('div');
+        bar.className = 'bot-difficulty-bar';
+        bar.id = 'main-bot-difficulty';
+        bar.innerHTML = `
+          <span class="bot-difficulty-label">Bot Difficulty</span>
+          <div class="bot-difficulty-pills">
+            <button type="button" class="btn-preset" data-difficulty="easy">Easy</button>
+            <button type="button" class="btn-preset active" data-difficulty="medium">Medium</button>
+            <button type="button" class="btn-preset" data-difficulty="hard">Hard</button>
+          </div>
+        `;
+        btnPlayBot.insertAdjacentElement('afterend', bar);
+      }
+    }
+
+    this.difficultyButtons = document.querySelectorAll('.btn-preset[data-difficulty]');
+    this.valBotDifficulty = document.getElementById('val-bot-difficulty');
+    this.descBotDifficulty = document.getElementById('desc-bot-difficulty');
+  }
+
+  ensureCrosshairSettingsUI() {
+    if (typeof document === 'undefined') return;
+
+    if (!document.getElementById('crosshair-settings-dynamic-styles') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'crosshair-settings-dynamic-styles';
+      style.textContent = `
+        .crosshair-header-right {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-shrink: 0;
+        }
+        .crosshair-preview-box {
+          position: relative;
+          width: 84px;
+          height: 84px;
+          border-radius: 8px;
+          background: radial-gradient(circle at center, rgba(34, 38, 46, 0.92), rgba(9, 10, 14, 0.98));
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.65);
+          overflow: hidden;
+          flex-shrink: 0;
+        }
+        .crosshair-preview-line {
+          position: absolute;
+          border-radius: 0.5px;
+          box-shadow: 0 0 3px rgba(0, 0, 0, 0.95);
+        }
+        .crosshair-subcontrols {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding-top: 4px;
+          border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .crosshair-subrow {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .crosshair-subrow-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .crosshair-subrow-label {
+          font-size: 12px;
+          font-weight: 600;
+          color: var(--text-secondary);
+          letter-spacing: 0.3px;
+        }
+        .crosshair-val-badge {
+          font-family: var(--font-mono);
+          font-size: 12px;
+          font-weight: 700;
+          color: var(--accent-sand);
+          background: rgba(226, 180, 114, 0.08);
+          border: 1px solid rgba(226, 180, 114, 0.22);
+          border-radius: 5px;
+          padding: 2px 7px;
+          min-width: 48px;
+          text-align: center;
+        }
+        .crosshair-color-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        .crosshair-swatches {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          flex-wrap: wrap;
+        }
+        .crosshair-swatch {
+          width: 22px;
+          height: 22px;
+          border-radius: 6px;
+          border: 2px solid rgba(255, 255, 255, 0.2);
+          cursor: pointer;
+          padding: 0;
+          transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+        }
+        .crosshair-swatch:hover {
+          transform: scale(1.1);
+          border-color: rgba(255, 255, 255, 0.7);
+        }
+        .crosshair-swatch.active {
+          border-color: #ffffff;
+          transform: scale(1.12);
+          box-shadow: 0 0 10px rgba(255, 255, 255, 0.4);
+        }
+        .crosshair-custom-color {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .crosshair-color-input {
+          width: 30px;
+          height: 24px;
+          padding: 1px;
+          border: 1px solid var(--border-medium);
+          border-radius: 6px;
+          background: rgba(9, 9, 11, 0.95);
+          cursor: pointer;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    if (this.optionsModal && !document.getElementById('crosshair-setting-group')) {
+      const optionsBody = this.optionsModal.querySelector('.options-body');
+      if (optionsBody) {
+        const presetColors = [
+          { hex: '#34d399', label: 'Emerald' },
+          { hex: '#22d3ee', label: 'Cyan' },
+          { hex: '#f8fafc', label: 'White' },
+          { hex: '#facc15', label: 'Yellow' },
+          { hex: '#f43f5e', label: 'Crimson' },
+          { hex: '#ff5c28', label: 'Orange' },
+          { hex: '#e879f9', label: 'Magenta' }
+        ];
+        const swatchesHtml = presetColors.map((c) => (
+          `<button type="button" class="crosshair-swatch" data-crosshair-color="${c.hex}" title="${c.label}" aria-label="${c.label}" style="background: ${c.hex};"></button>`
+        )).join('');
+
+        const group = document.createElement('div');
+        group.className = 'setting-group';
+        group.id = 'crosshair-setting-group';
+        group.innerHTML = `
+          <div class="setting-header">
+            <div class="setting-label-wrap">
+              <span class="setting-name">Crosshair</span>
+              <span class="setting-desc">Customize reticle color, arm size, line thickness &amp; center gap</span>
+            </div>
+            <div class="crosshair-preview-box" id="crosshair-preview-box" aria-hidden="true">
+              <div class="crosshair-preview-line" id="ch-preview-top"></div>
+              <div class="crosshair-preview-line" id="ch-preview-bottom"></div>
+              <div class="crosshair-preview-line" id="ch-preview-left"></div>
+              <div class="crosshair-preview-line" id="ch-preview-right"></div>
+              <div class="crosshair-preview-line" id="ch-preview-dot"></div>
+            </div>
+          </div>
+
+          <div class="crosshair-subcontrols">
+            <div class="crosshair-subrow">
+              <div class="crosshair-subrow-header">
+                <span class="crosshair-subrow-label">Color</span>
+                <span class="crosshair-val-badge" id="val-crosshair-color">#34D399</span>
+              </div>
+              <div class="crosshair-color-row">
+                <div class="crosshair-swatches">${swatchesHtml}</div>
+                <div class="crosshair-custom-color">
+                  <input type="color" class="crosshair-color-input" id="input-crosshair-color" value="#34d399" title="Custom Crosshair Color" />
+                </div>
+              </div>
+            </div>
+
+            <div class="crosshair-subrow">
+              <div class="crosshair-subrow-header">
+                <span class="crosshair-subrow-label">Size</span>
+                <span class="crosshair-val-badge" id="val-crosshair-size">8px</span>
+              </div>
+              <div class="setting-control-row">
+                <input type="range" class="tactical-slider" id="slider-crosshair-size" min="2" max="20" step="1" value="8" />
+                <input type="number" class="tactical-num-input" id="num-crosshair-size" min="2" max="20" step="1" value="8" />
+              </div>
+            </div>
+
+            <div class="crosshair-subrow">
+              <div class="crosshair-subrow-header">
+                <span class="crosshair-subrow-label">Thickness</span>
+                <span class="crosshair-val-badge" id="val-crosshair-thickness">2px</span>
+              </div>
+              <div class="setting-control-row">
+                <input type="range" class="tactical-slider" id="slider-crosshair-thickness" min="1" max="6" step="1" value="2" />
+                <input type="number" class="tactical-num-input" id="num-crosshair-thickness" min="1" max="6" step="1" value="2" />
+              </div>
+            </div>
+
+            <div class="crosshair-subrow">
+              <div class="crosshair-subrow-header">
+                <span class="crosshair-subrow-label">Center Gap</span>
+                <span class="crosshair-val-badge" id="val-crosshair-gap">3px</span>
+              </div>
+              <div class="setting-control-row">
+                <input type="range" class="tactical-slider" id="slider-crosshair-gap" min="0" max="20" step="1" value="3" />
+                <input type="number" class="tactical-num-input" id="num-crosshair-gap" min="0" max="20" step="1" value="3" />
+              </div>
+            </div>
+          </div>
+        `;
+        optionsBody.appendChild(group);
+      }
+    }
+
+    this.crosshairSwatchButtons = document.querySelectorAll('.crosshair-swatch[data-crosshair-color]');
+    this.inputCrosshairColor = document.getElementById('input-crosshair-color');
+    this.valCrosshairColor = document.getElementById('val-crosshair-color');
+
+    this.sliderCrosshairSize = document.getElementById('slider-crosshair-size');
+    this.numCrosshairSize = document.getElementById('num-crosshair-size');
+    this.valCrosshairSize = document.getElementById('val-crosshair-size');
+
+    this.sliderCrosshairThickness = document.getElementById('slider-crosshair-thickness');
+    this.numCrosshairThickness = document.getElementById('num-crosshair-thickness');
+    this.valCrosshairThickness = document.getElementById('val-crosshair-thickness');
+
+    this.sliderCrosshairGap = document.getElementById('slider-crosshair-gap');
+    this.numCrosshairGap = document.getElementById('num-crosshair-gap');
+    this.valCrosshairGap = document.getElementById('val-crosshair-gap');
+
+    const previewTop = document.getElementById('ch-preview-top');
+    const previewBottom = document.getElementById('ch-preview-bottom');
+    const previewLeft = document.getElementById('ch-preview-left');
+    const previewRight = document.getElementById('ch-preview-right');
+    const previewDot = document.getElementById('ch-preview-dot');
+    if (previewTop || previewBottom || previewLeft || previewRight || previewDot) {
+      this.crosshairPreviewEls = {
+        top: previewTop,
+        bottom: previewBottom,
+        left: previewLeft,
+        right: previewRight,
+        dot: previewDot
+      };
+    }
+  }
+
+  applyCrosshairGeometry(els, settings) {
+    if (!els || !settings) return;
+    const color = settings.crosshairColor || '#34d399';
+    const rawSize = Number(settings.crosshairSize);
+    const rawThickness = Number(settings.crosshairThickness);
+    const rawGap = Number(settings.crosshairGap);
+    const size = Number.isFinite(rawSize) ? rawSize : 8;
+    const thickness = Number.isFinite(rawThickness) ? rawThickness : 2;
+    const gap = Number.isFinite(rawGap) ? rawGap : 3;
+    const halfThickness = thickness / 2;
+
+    const { top, bottom, left, right, dot } = els;
+    if (top) {
+      top.style.background = color;
+      top.style.width = `${thickness}px`;
+      top.style.height = `${size}px`;
+      top.style.left = `calc(50% - ${halfThickness}px)`;
+      top.style.top = 'auto';
+      top.style.bottom = `calc(50% + ${gap}px)`;
+    }
+    if (bottom) {
+      bottom.style.background = color;
+      bottom.style.width = `${thickness}px`;
+      bottom.style.height = `${size}px`;
+      bottom.style.left = `calc(50% - ${halfThickness}px)`;
+      bottom.style.bottom = 'auto';
+      bottom.style.top = `calc(50% + ${gap}px)`;
+    }
+    if (left) {
+      left.style.background = color;
+      left.style.width = `${size}px`;
+      left.style.height = `${thickness}px`;
+      left.style.top = `calc(50% - ${halfThickness}px)`;
+      left.style.left = 'auto';
+      left.style.right = `calc(50% + ${gap}px)`;
+    }
+    if (right) {
+      right.style.background = color;
+      right.style.width = `${size}px`;
+      right.style.height = `${thickness}px`;
+      right.style.top = `calc(50% - ${halfThickness}px)`;
+      right.style.right = 'auto';
+      right.style.left = `calc(50% + ${gap}px)`;
+    }
+    if (dot) {
+      dot.style.background = color;
+      dot.style.width = `${thickness}px`;
+      dot.style.height = `${thickness}px`;
+      dot.style.top = `calc(50% - ${halfThickness}px)`;
+      dot.style.left = `calc(50% - ${halfThickness}px)`;
+    }
+  }
+
+  applyCrosshairSettings(settings) {
+    if (!settings) return;
+    this.applyCrosshairGeometry(
+      {
+        top: this.chTop,
+        bottom: this.chBottom,
+        left: this.chLeft,
+        right: this.chRight,
+        dot: this.chDot
+      },
+      settings
+    );
+    this.applyCrosshairGeometry(this.crosshairPreviewEls, settings);
+  }
+
+  bindIntSettingControl({ slider, numInput, settingKey, min, max, fallback }) {
+    if (slider) {
+      slider.addEventListener('input', (e) => {
+        const parsed = parseInt(e.target.value, 10);
+        const val = Math.max(min, Math.min(max, Number.isFinite(parsed) ? parsed : fallback));
+        settingsManager.set({ [settingKey]: val });
+      });
+    }
+    if (numInput) {
+      numInput.addEventListener('change', (e) => {
+        const parsed = parseInt(e.target.value, 10);
+        const val = Math.max(min, Math.min(max, Number.isFinite(parsed) ? parsed : fallback));
+        numInput.value = val;
+        settingsManager.set({ [settingKey]: val });
+      });
+    }
+  }
+
   setupOptionsListeners() {
-    if (!this.optionsModal) return;
+    if (this.difficultyButtons && this.difficultyButtons.length > 0) {
+      this.difficultyButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const difficulty = btn.getAttribute('data-difficulty');
+          settingsManager.set({ botDifficulty: difficulty });
+        });
+      });
+    }
+
+    if (!this.optionsModal) {
+      settingsManager.onChange((settings) => {
+        this.syncOptionsUI(settings);
+      });
+      return;
+    }
 
     // Open from Main Menu
     if (this.btnOptions) {
@@ -376,6 +915,48 @@ export class UIController {
       });
     }
 
+    // Crosshair Color Swatches & Picker Sync
+    if (this.crosshairSwatchButtons && this.crosshairSwatchButtons.length > 0) {
+      this.crosshairSwatchButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const color = btn.getAttribute('data-crosshair-color');
+          if (color) settingsManager.set({ crosshairColor: color });
+        });
+      });
+    }
+
+    if (this.inputCrosshairColor) {
+      this.inputCrosshairColor.addEventListener('input', (e) => {
+        settingsManager.set({ crosshairColor: e.target.value });
+      });
+    }
+
+    // Crosshair Size, Thickness, and Center Gap Sync
+    this.bindIntSettingControl({
+      slider: this.sliderCrosshairSize,
+      numInput: this.numCrosshairSize,
+      settingKey: 'crosshairSize',
+      min: 2,
+      max: 20,
+      fallback: 8
+    });
+    this.bindIntSettingControl({
+      slider: this.sliderCrosshairThickness,
+      numInput: this.numCrosshairThickness,
+      settingKey: 'crosshairThickness',
+      min: 1,
+      max: 6,
+      fallback: 2
+    });
+    this.bindIntSettingControl({
+      slider: this.sliderCrosshairGap,
+      numInput: this.numCrosshairGap,
+      settingKey: 'crosshairGap',
+      min: 0,
+      max: 20,
+      fallback: 3
+    });
+
     // Synchronize UI whenever settings change
     settingsManager.onChange((settings) => {
       this.syncOptionsUI(settings);
@@ -432,6 +1013,64 @@ export class UIController {
       const isHUDVisible = (this.hudLayer && this.hudLayer.style.display !== 'none');
       this.fpsCounterEl.style.display = (isHUDVisible && settings.showFps) ? 'flex' : 'none';
     }
+    if (this.killfeedEl) {
+      const isHUDVisible = (this.hudLayer && this.hudLayer.style.display !== 'none');
+      this.killfeedEl.style.top = (isHUDVisible && settings.showFps) ? '60px' : '20px';
+    }
+
+    // Bot Difficulty Preset Sync
+    if (this.difficultyButtons && this.difficultyButtons.length > 0) {
+      const curDifficulty = settings.botDifficulty || 'medium';
+      this.difficultyButtons.forEach((btn) => {
+        const d = btn.getAttribute('data-difficulty');
+        btn.classList.toggle('active', d === curDifficulty);
+      });
+
+      const metaByDifficulty = {
+        easy: { label: 'Easy', desc: 'Reaction: 450ms • Accuracy: 45% • Speed: Slow' },
+        medium: { label: 'Medium', desc: 'Reaction: 240ms • Accuracy: 75% • Speed: Standard' },
+        hard: { label: 'Hard', desc: 'Reaction: 120ms • Accuracy: 90% • Speed: Fast' }
+      };
+      const meta = metaByDifficulty[curDifficulty] || metaByDifficulty.medium;
+      if (this.valBotDifficulty) {
+        this.valBotDifficulty.textContent = meta.label;
+      }
+      if (this.descBotDifficulty) {
+        this.descBotDifficulty.textContent = meta.desc;
+      }
+    }
+
+    // Crosshair Customization & HUD Reticle Sync
+    this.applyCrosshairSettings(settings);
+
+    const chColor = (settings.crosshairColor || '#34d399').toLowerCase();
+    if (this.crosshairSwatchButtons && this.crosshairSwatchButtons.length > 0) {
+      this.crosshairSwatchButtons.forEach((btn) => {
+        const swatchColor = (btn.getAttribute('data-crosshair-color') || '').toLowerCase();
+        btn.classList.toggle('active', swatchColor === chColor);
+      });
+    }
+    if (this.inputCrosshairColor) {
+      this.inputCrosshairColor.value = chColor;
+    }
+    if (this.valCrosshairColor) {
+      this.valCrosshairColor.textContent = chColor.toUpperCase();
+    }
+
+    const chSize = Number.isFinite(Number(settings.crosshairSize)) ? Number(settings.crosshairSize) : 8;
+    if (this.sliderCrosshairSize) this.sliderCrosshairSize.value = chSize;
+    if (this.numCrosshairSize) this.numCrosshairSize.value = chSize;
+    if (this.valCrosshairSize) this.valCrosshairSize.textContent = `${chSize}px`;
+
+    const chThickness = Number.isFinite(Number(settings.crosshairThickness)) ? Number(settings.crosshairThickness) : 2;
+    if (this.sliderCrosshairThickness) this.sliderCrosshairThickness.value = chThickness;
+    if (this.numCrosshairThickness) this.numCrosshairThickness.value = chThickness;
+    if (this.valCrosshairThickness) this.valCrosshairThickness.textContent = `${chThickness}px`;
+
+    const chGap = Number.isFinite(Number(settings.crosshairGap)) ? Number(settings.crosshairGap) : 3;
+    if (this.sliderCrosshairGap) this.sliderCrosshairGap.value = chGap;
+    if (this.numCrosshairGap) this.numCrosshairGap.value = chGap;
+    if (this.valCrosshairGap) this.valCrosshairGap.textContent = `${chGap}px`;
   }
 
   updateFPS(fps, ms) {
@@ -456,6 +1095,37 @@ export class UIController {
 
   setModeTag(tag) {
     if (this.modeTagEl) this.modeTagEl.textContent = tag;
+    const upper = String(tag || '').toUpperCase();
+    const isP2P = upper.includes('P2P');
+    this.scoreboardState.mode = tag || 'BOT DUEL';
+    this.scoreboardState.isP2P = isP2P;
+    if (!isP2P) {
+      this.localTeam = 'blue';
+      this.remoteTeam = 'red';
+      this.scoreboardState.roomCode = null;
+      this.scoreboardState.localPlayer.name = this.localPlayerName || 'PLAYER';
+      this.scoreboardState.localPlayer.role = 'YOU';
+      this.scoreboardState.localPlayer.ping = 0;
+      this.scoreboardState.localPlayer.team = 'blue';
+      this.scoreboardState.remotePlayer.name = 'CRIMSON BOT';
+      this.scoreboardState.remotePlayer.role = 'BOT';
+      this.scoreboardState.remotePlayer.ping = 0;
+      this.scoreboardState.remotePlayer.team = 'red';
+      this.remotePlayerName = 'CRIMSON BOT';
+    } else {
+      const isHost = upper.includes('HOST');
+      this.scoreboardState.localPlayer.name = this.localPlayerName || (isHost ? 'HOST' : 'CLIENT');
+      this.scoreboardState.localPlayer.role = isHost ? 'HOST' : 'CLIENT';
+      this.scoreboardState.localPlayer.team = this.localTeam || 'blue';
+      if (!this.remotePlayerName || this.remotePlayerName === 'CRIMSON BOT') {
+        this.remotePlayerName = isHost ? 'CLIENT' : 'HOST';
+      }
+      this.scoreboardState.remotePlayer.name = this.remotePlayerName;
+      this.scoreboardState.remotePlayer.role = isHost ? 'CLIENT' : 'HOST';
+      this.scoreboardState.remotePlayer.team = this.remoteTeam || 'red';
+    }
+    this.applyBannerTeamStyling();
+    if (this.scoreboardVisible) this.renderScoreboard();
   }
 
   updateScores(playerScore, enemyScore) {
@@ -463,6 +1133,16 @@ export class UIController {
     this.enemyScore = enemyScore;
     if (this.scorePlayerEl) this.scorePlayerEl.textContent = playerScore;
     if (this.scoreEnemyEl) this.scoreEnemyEl.textContent = enemyScore;
+
+    if (playerScore === 0 && enemyScore === 0) {
+      this.clearKillFeed();
+    }
+
+    this.scoreboardState.localPlayer.kills = playerScore;
+    this.scoreboardState.localPlayer.deaths = enemyScore;
+    this.scoreboardState.remotePlayer.kills = enemyScore;
+    this.scoreboardState.remotePlayer.deaths = playerScore;
+    if (this.scoreboardVisible) this.renderScoreboard();
   }
 
   updateTimer(seconds) {
@@ -556,13 +1236,250 @@ export class UIController {
   }
 
   /**
+   * Ensures the crosshair hitmarker DOM ticks and state styles are initialized.
+   */
+  ensureHitmarkerSetup() {
+    if (typeof document === 'undefined') return;
+
+    if (!document.getElementById('hitmarker-dynamic-styles') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'hitmarker-dynamic-styles';
+      style.textContent = `
+        #hitmarker.hm-enhanced {
+          width: 26px;
+          height: 26px;
+          opacity: 0;
+          transform: translate(-50%, -50%) rotate(45deg) scale(1);
+          transition: opacity 0.07s ease-out;
+          filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 5px rgba(255, 255, 255, 0.75));
+        }
+        #hitmarker.hm-enhanced::before,
+        #hitmarker.hm-enhanced::after {
+          display: none;
+          content: none;
+        }
+        #hitmarker.hm-enhanced .hm-tick {
+          position: absolute;
+          background: #ffffff;
+          border-radius: 1px;
+        }
+        #hitmarker.hm-enhanced .hm-t { top: 0; left: 12px; width: 2px; height: 7.5px; }
+        #hitmarker.hm-enhanced .hm-b { bottom: 0; left: 12px; width: 2px; height: 7.5px; }
+        #hitmarker.hm-enhanced .hm-l { top: 12px; left: 0; width: 7.5px; height: 2px; }
+        #hitmarker.hm-enhanced .hm-r { top: 12px; right: 0; width: 7.5px; height: 2px; }
+
+        #hitmarker.hm-enhanced.active {
+          opacity: 1;
+          animation: hmPopBody 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        #hitmarker.hm-enhanced.headshot {
+          filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 8px rgba(251, 191, 36, 0.95));
+          animation: hmPopHeadshot 165ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        #hitmarker.hm-enhanced.headshot .hm-tick {
+          background: #fbbf24;
+        }
+        #hitmarker.hm-enhanced.kill {
+          width: 30px;
+          height: 30px;
+          filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 9px rgba(239, 68, 68, 0.95));
+          animation: hmPopKill 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        #hitmarker.hm-enhanced.kill .hm-tick {
+          background: #ef4444;
+        }
+        #hitmarker.hm-enhanced.kill .hm-t { left: 13.75px; width: 2.5px; height: 9px; }
+        #hitmarker.hm-enhanced.kill .hm-b { left: 13.75px; width: 2.5px; height: 9px; }
+        #hitmarker.hm-enhanced.kill .hm-l { top: 13.75px; width: 9px; height: 2.5px; }
+        #hitmarker.hm-enhanced.kill .hm-r { top: 13.75px; width: 9px; height: 2.5px; }
+
+        #hitmarker.hm-enhanced.headshot.kill {
+          filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95))
+                  drop-shadow(0 0 7px rgba(251, 191, 36, 0.95))
+                  drop-shadow(0 0 12px rgba(239, 68, 68, 0.9));
+          animation: hmPopHeadshotKill 250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        #hitmarker.hm-enhanced.headshot.kill .hm-t { background: linear-gradient(to bottom, #ef4444, #fbbf24); }
+        #hitmarker.hm-enhanced.headshot.kill .hm-b { background: linear-gradient(to top, #ef4444, #fbbf24); }
+        #hitmarker.hm-enhanced.headshot.kill .hm-l { background: linear-gradient(to right, #ef4444, #fbbf24); }
+        #hitmarker.hm-enhanced.headshot.kill .hm-r { background: linear-gradient(to left, #ef4444, #fbbf24); }
+
+        @keyframes hmPopBody {
+          0% { transform: translate(-50%, -50%) rotate(45deg) scale(1.22); }
+          100% { transform: translate(-50%, -50%) rotate(45deg) scale(1.0); }
+        }
+        @keyframes hmPopHeadshot {
+          0% { transform: translate(-50%, -50%) rotate(45deg) scale(1.34); }
+          100% { transform: translate(-50%, -50%) rotate(45deg) scale(1.06); }
+        }
+        @keyframes hmPopKill {
+          0% { transform: translate(-50%, -50%) rotate(45deg) scale(1.48); }
+          45% { transform: translate(-50%, -50%) rotate(45deg) scale(1.18); }
+          100% { transform: translate(-50%, -50%) rotate(45deg) scale(1.1); }
+        }
+        @keyframes hmPopHeadshotKill {
+          0% { transform: translate(-50%, -50%) rotate(45deg) scale(1.56); }
+          45% { transform: translate(-50%, -50%) rotate(45deg) scale(1.22); }
+          100% { transform: translate(-50%, -50%) rotate(45deg) scale(1.14); }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    let el = this.hitmarkerEl || document.getElementById('hitmarker');
+    if (!el && this.crosshairContainer) {
+      el = document.createElement('div');
+      el.id = 'hitmarker';
+      this.crosshairContainer.appendChild(el);
+    }
+    if (!el) return;
+
+    if (!el.classList.contains('hm-enhanced')) {
+      el.classList.add('hm-enhanced');
+      el.innerHTML =
+        '<span class="hm-tick hm-t"></span>' +
+        '<span class="hm-tick hm-b"></span>' +
+        '<span class="hm-tick hm-l"></span>' +
+        '<span class="hm-tick hm-r"></span>';
+    }
+    this.hitmarkerEl = el;
+  }
+
+  /**
+   * Displays a visual hitmarker centered on the crosshair with distinct styling for
+   * body hits (white), headshots (gold), kills (crimson), and headshot kills (crimson-gold).
+   */
+  showHitmarker(isHeadshot = false, isKill = false) {
+    this.ensureHitmarkerSetup();
+    const el = this.hitmarkerEl;
+    if (!el) return;
+
+    // Preserve higher-priority kill/headshot state if triggered repeatedly within the active window
+    const nextHeadshot = Boolean(isHeadshot || (this._hitmarkerState.active && this._hitmarkerState.isHeadshot && this._hitmarkerState.isKill));
+    const nextKill = Boolean(isKill || (this._hitmarkerState.active && this._hitmarkerState.isKill));
+
+    this._hitmarkerState = { active: true, isHeadshot: nextHeadshot, isKill: nextKill };
+
+    el.classList.remove('active', 'headshot', 'kill');
+    // Force reflow so consecutive shots retrigger the pop animation cleanly
+    void el.offsetWidth;
+
+    el.classList.add('active');
+    if (nextHeadshot) el.classList.add('headshot');
+    if (nextKill) el.classList.add('kill');
+
+    const durationMs = nextKill ? (nextHeadshot ? 250 : 230) : (nextHeadshot ? 165 : 120);
+    clearTimeout(this._hitmarkerTimeout);
+    this._hitmarkerTimeout = setTimeout(() => {
+      this.clearHitmarker();
+    }, durationMs);
+  }
+
+  clearHitmarker() {
+    clearTimeout(this._hitmarkerTimeout);
+    this._hitmarkerTimeout = null;
+    this._hitmarkerState = { active: false, isHeadshot: false, isKill: false };
+    if (this.hitmarkerEl) {
+      this.hitmarkerEl.classList.remove('active', 'headshot', 'kill');
+    }
+  }
+
+  /**
+   * Escapes user-provided strings before inserting into HTML templates.
+   */
+  escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /**
+   * Ensures the top-right kill feed container and fallback styles are available.
+   */
+  ensureKillFeedSetup() {
+    if (typeof document === 'undefined') return;
+
+    if (!this.killfeedEl) {
+      const host = this.hudLayer || document.body;
+      if (host) {
+        const el = document.createElement('div');
+        el.id = 'killfeed';
+        host.appendChild(el);
+        this.killfeedEl = el;
+      }
+    }
+
+    if (!document.getElementById('killfeed-dynamic-styles') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'killfeed-dynamic-styles';
+      style.textContent = `
+        #killfeed {
+          position: absolute;
+          top: 60px;
+          right: 24px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          align-items: flex-end;
+          z-index: 25;
+          pointer-events: none;
+          transition: top 0.18s ease-out;
+        }
+        .kill-msg.local-killer {
+          border-right: 3px solid #38bdf8;
+        }
+        .kill-msg.local-victim {
+          border-right: 3px solid #f43f5e;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+  }
+
+  clearKillFeed() {
+    if (this.killfeedEl) {
+      this.killfeedEl.innerHTML = '';
+    }
+  }
+
+  /**
+   * Resolves a participant label using custom player names when available.
+   */
+  resolveKillFeedName(rawName, isLocal) {
+    const clean = String(rawName || '').trim();
+    if (!clean) return isLocal ? (this.localPlayerName || 'PLAYER') : 'OPPONENT';
+    const upper = clean.toUpperCase();
+    if (upper === 'SYSTEM') return 'SYSTEM';
+    if (isLocal && (upper === 'PLAYER' || upper === 'YOU' || upper === 'HOST' || upper === 'CLIENT')) {
+      return this.localPlayerName || clean;
+    }
+    if (!isLocal && (upper === 'HOST' || upper === 'CLIENT')) {
+      return this.remotePlayerName || clean;
+    }
+    return clean;
+  }
+
+  /**
    * Resolves consistent team/participant identity color class
    */
-  getParticipantColorClass(name, isLocal) {
-    if (isLocal) return 'kill-name-player';
+  getParticipantColorClass(name, isLocal, isSystem = false) {
     const upper = String(name || '').toUpperCase();
-    if (upper === 'PLAYER' || upper === 'YOU' || upper === 'HOST') return 'kill-name-player';
-    if (upper.includes('BOT') || upper.includes('CRIMSON') || upper.includes('ENEMY') || upper === 'CLIENT') return 'kill-name-enemy';
+    if (isSystem || upper === 'SYSTEM') {
+      return 'kill-name-neutral';
+    }
+    if (this.scoreboardState && this.scoreboardState.isP2P) {
+      if (isLocal) return this.localTeam === 'red' ? 'kill-name-enemy' : 'kill-name-player';
+      if (isLocal === false) return this.remoteTeam === 'blue' ? 'kill-name-player' : 'kill-name-enemy';
+    }
+    if (isLocal) return 'kill-name-player';
+    if (isLocal === false) return 'kill-name-enemy';
+    if (upper === 'PLAYER' || upper === 'YOU') return 'kill-name-player';
+    if (upper.includes('BOT') || upper.includes('CRIMSON') || upper.includes('ENEMY') || upper === 'CLIENT' || upper === 'HOST') {
+      return 'kill-name-enemy';
+    }
     return 'kill-name-neutral';
   }
 
@@ -570,13 +1487,21 @@ export class UIController {
    * Adds dynamic Counter-Strike 2 style kill feed announcement with vector silhouettes & badges
    */
   addKillFeedEntry(killer, weapon, victim, isHeadshotOrOptions = false, extraOptions = {}) {
+    this.ensureKillFeedSetup();
     if (!this.killfeedEl) return;
 
     let isHeadshot = false;
     let isJumpShot = false;
     let isNoScope = false;
-    let isLocalKiller = false;
-    let isLocalVictim = false;
+    let isLocalKiller;
+    let isLocalVictim;
+
+    const matchesLocal = (name) => {
+      const upper = String(name || '').toUpperCase();
+      if (upper === 'PLAYER' || upper === 'YOU') return true;
+      if (this.localPlayerName && upper === this.localPlayerName.toUpperCase()) return true;
+      return false;
+    };
 
     if (typeof isHeadshotOrOptions === 'boolean') {
       isHeadshot = isHeadshotOrOptions;
@@ -584,21 +1509,28 @@ export class UIController {
       isNoScope = !!extraOptions.isNoScope;
       isLocalKiller = extraOptions.isLocalKiller !== undefined
         ? !!extraOptions.isLocalKiller
-        : (killer === 'PLAYER' || killer === 'HOST');
+        : matchesLocal(killer);
       isLocalVictim = extraOptions.isLocalVictim !== undefined
         ? !!extraOptions.isLocalVictim
-        : (victim === 'PLAYER' || victim === 'HOST');
+        : matchesLocal(victim);
     } else if (typeof isHeadshotOrOptions === 'object' && isHeadshotOrOptions !== null) {
       isHeadshot = !!isHeadshotOrOptions.isHeadshot;
       isJumpShot = !!isHeadshotOrOptions.isJumpShot;
       isNoScope = !!isHeadshotOrOptions.isNoScope;
       isLocalKiller = isHeadshotOrOptions.isLocalKiller !== undefined
         ? !!isHeadshotOrOptions.isLocalKiller
-        : (killer === 'PLAYER' || killer === 'HOST');
+        : matchesLocal(killer);
       isLocalVictim = isHeadshotOrOptions.isLocalVictim !== undefined
         ? !!isHeadshotOrOptions.isLocalVictim
-        : (victim === 'PLAYER' || victim === 'HOST');
+        : matchesLocal(victim);
+    } else {
+      isLocalKiller = matchesLocal(killer);
+      isLocalVictim = matchesLocal(victim);
     }
+
+    const isSystem = String(killer || '').toUpperCase() === 'SYSTEM';
+    const displayKiller = this.resolveKillFeedName(killer, isLocalKiller);
+    const displayVictim = this.resolveKillFeedName(victim, isLocalVictim);
 
     const entry = document.createElement('div');
     entry.className = `kill-msg${isLocalKiller ? ' local-killer' : ''}${isLocalVictim ? ' local-victim' : ''}`;
@@ -606,8 +1538,8 @@ export class UIController {
     const weaponSvg = getWeaponSilhouette(weapon);
 
     // Consistent participant colors based on player vs enemy identity
-    const killerColorClass = this.getParticipantColorClass(killer, isLocalKiller);
-    const victimColorClass = this.getParticipantColorClass(victim, isLocalVictim);
+    const killerColorClass = this.getParticipantColorClass(displayKiller, isLocalKiller, isSystem);
+    const victimColorClass = this.getParticipantColorClass(displayVictim, isLocalVictim, isSystem);
 
     // CS2 Jump Shot (Airborne) badge: airborne player figure leaping with motion lines
     const jumpShotIcon = isJumpShot
@@ -651,12 +1583,12 @@ export class UIController {
       : '';
 
     entry.innerHTML = `
-      <span class="kill-killer ${killerColorClass}">${killer}</span>
+      <span class="kill-killer ${killerColorClass}">${this.escapeHtml(displayKiller)}</span>
       ${jumpShotIcon}
       ${noScopeIcon}
       <span class="kill-weapon-container">${weaponSvg}</span>
       ${hsIcon}
-      <span class="kill-victim ${victimColorClass}">${victim}</span>
+      <span class="kill-victim ${victimColorClass}">${this.escapeHtml(displayVictim)}</span>
     `;
 
     this.killfeedEl.appendChild(entry);
@@ -679,6 +1611,7 @@ export class UIController {
 
   showGameOver(isWin, title, subtitle, isP2P = false) {
     if (!this.gameOverModal) return;
+    this.showScoreboard(false);
     this.gameOverModal.style.display = 'flex';
 
     const card = this.gameOverModal.querySelector('.game-over-card');
@@ -772,6 +1705,7 @@ export class UIController {
     this.weaponSelectModal.style.display = visible ? 'flex' : 'none';
 
     if (visible) {
+      this.showScoreboard(false);
       this.setLockInButtonState(false, 'DEPLOY');
       if (isP2P) {
         this.setLoadoutStatus('SELECT LOADOUT', 'normal');
@@ -833,5 +1767,1395 @@ export class UIController {
       if (iconWrap) rackIcon1.innerHTML = iconWrap.innerHTML;
       if (nameEl) rackName1.textContent = nameEl.textContent;
     }
+  }
+
+  // =========================================================================
+  // PLAYER CALLSIGN & TAB-ACTIVATED SCOREBOARD
+  // =========================================================================
+  sanitizePlayerName(rawName) {
+    return String(rawName || '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim()
+      .slice(0, 16);
+  }
+
+  loadSavedPlayerName() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        return this.sanitizePlayerName(localStorage.getItem(this._playerNameStorageKey) || '');
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  savePlayerName(rawName) {
+    const clean = this.sanitizePlayerName(rawName);
+    this.localPlayerName = clean;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (clean) {
+          localStorage.setItem(this._playerNameStorageKey, clean);
+        } else {
+          localStorage.removeItem(this._playerNameStorageKey);
+        }
+      }
+    } catch (_) {}
+
+    if (!this.scoreboardState.isP2P) {
+      this.scoreboardState.localPlayer.name = clean || 'PLAYER';
+    } else {
+      const fallbackRole = this.scoreboardState.localPlayer.role || 'HOST';
+      this.scoreboardState.localPlayer.name = clean || fallbackRole;
+    }
+    if (this.scoreboardVisible) this.renderScoreboard();
+
+    this._playerNameCallbacks.forEach((cb) => {
+      try {
+        cb(clean);
+      } catch (_) {}
+    });
+    return clean;
+  }
+
+  getPlayerName() {
+    return this.localPlayerName || '';
+  }
+
+  onPlayerNameChange(callback) {
+    if (typeof callback === 'function') {
+      this._playerNameCallbacks.push(callback);
+    }
+  }
+
+  setPlayerNames(localName, remoteName) {
+    if (localName !== undefined && localName !== null) {
+      const cleanLocal = this.sanitizePlayerName(localName);
+      if (cleanLocal) {
+        this.scoreboardState.localPlayer.name = cleanLocal;
+      }
+    }
+    if (remoteName !== undefined && remoteName !== null) {
+      const cleanRemote = this.sanitizePlayerName(remoteName) || 'OPPONENT';
+      this.remotePlayerName = cleanRemote;
+      this.scoreboardState.remotePlayer.name = cleanRemote;
+    }
+    if (this.scoreboardVisible) this.renderScoreboard();
+  }
+
+  ensureCallsignUI() {
+    if (typeof document === 'undefined' || !this.mainMenu) return;
+    if (document.getElementById('main-callsign-bar')) return;
+
+    const menuActions = this.mainMenu.querySelector('.menu-actions');
+    if (!menuActions || !menuActions.parentElement) return;
+
+    if (!document.getElementById('callsign-dynamic-styles') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'callsign-dynamic-styles';
+      style.textContent = `
+        .callsign-bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          background: rgba(255, 255, 255, 0.025);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 10px;
+          padding: 7px 12px;
+          margin-bottom: 12px;
+        }
+        .callsign-label {
+          font-family: var(--font-display);
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+          color: var(--text-secondary);
+          white-space: nowrap;
+        }
+        .callsign-input {
+          flex: 1;
+          max-width: 240px;
+          background: rgba(9, 9, 11, 0.92);
+          border: 1px solid var(--border-medium);
+          border-radius: 7px;
+          padding: 6px 10px;
+          color: var(--text-primary);
+          font-family: var(--font-mono);
+          font-size: 12.5px;
+          font-weight: 600;
+          outline: none;
+          user-select: text;
+          -webkit-user-select: text;
+          transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .callsign-input:focus {
+          border-color: var(--accent-warm);
+          box-shadow: 0 0 0 2px rgba(255, 92, 40, 0.2);
+        }
+        .callsign-input::placeholder {
+          color: var(--text-muted);
+          font-weight: 400;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'callsign-bar';
+    bar.id = 'main-callsign-bar';
+    bar.innerHTML = `
+      <label class="callsign-label" for="input-player-callsign">Callsign</label>
+      <input
+        type="text"
+        id="input-player-callsign"
+        class="callsign-input"
+        maxlength="16"
+        placeholder="PLAYER"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    `;
+
+    menuActions.insertAdjacentElement('beforebegin', bar);
+
+    const input = bar.querySelector('#input-player-callsign');
+    if (input) {
+      input.value = this.localPlayerName;
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') input.blur();
+      });
+      input.addEventListener('input', (e) => {
+        this.savePlayerName(e.target.value);
+      });
+      input.addEventListener('blur', (e) => {
+        const saved = this.savePlayerName(e.target.value);
+        e.target.value = saved;
+      });
+    }
+  }
+
+  ensureScoreboardSetup() {
+    if (typeof document === 'undefined') return;
+
+    if (!document.getElementById('scoreboard-dynamic-styles') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'scoreboard-dynamic-styles';
+      style.textContent = `
+        #scoreboard-overlay {
+          position: fixed;
+          inset: 0;
+          display: none;
+          align-items: center;
+          justify-content: center;
+          pointer-events: none;
+          z-index: 60;
+          background: radial-gradient(circle at center, rgba(6, 7, 10, 0.35), rgba(4, 5, 8, 0.62));
+        }
+        .sb-card {
+          width: min(640px, 92vw);
+          background: rgba(10, 11, 15, 0.92);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: 12px;
+          backdrop-filter: blur(20px);
+          -webkit-backdrop-filter: blur(20px);
+          box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.04);
+          overflow: hidden;
+          animation: sbPopIn 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes sbPopIn {
+          from { opacity: 0; transform: scale(0.97) translateY(-6px); }
+          to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .sb-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 14px 20px;
+          background: rgba(255, 255, 255, 0.03);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .sb-title-wrap {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+        .sb-title {
+          font-family: var(--font-display);
+          font-size: 14px;
+          font-weight: 800;
+          letter-spacing: 1.5px;
+          text-transform: uppercase;
+          color: var(--text-primary);
+        }
+        .sb-mode-pill {
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          padding: 3px 9px;
+          border-radius: 9999px;
+          background: rgba(226, 180, 114, 0.12);
+          border: 1px solid rgba(226, 180, 114, 0.32);
+          color: var(--accent-sand);
+        }
+        .sb-score-summary {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font-family: var(--font-mono);
+          font-size: 16px;
+          font-weight: 800;
+          font-variant-numeric: tabular-nums;
+        }
+        .sb-score-blue { color: var(--hud-blue); text-shadow: 0 0 10px var(--hud-blue-glow); }
+        .sb-score-sep { color: var(--text-muted); font-size: 13px; }
+        .sb-score-red { color: var(--hud-red); text-shadow: 0 0 10px var(--hud-red-glow); }
+        .sb-table {
+          display: flex;
+          flex-direction: column;
+          padding: 8px 14px 12px;
+          gap: 6px;
+        }
+        .sb-row {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 78px 78px 98px;
+          align-items: center;
+          gap: 8px;
+          padding: 0 12px;
+        }
+        .sb-row-head {
+          padding-top: 6px;
+          padding-bottom: 6px;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 1.4px;
+          text-transform: uppercase;
+          color: var(--text-muted);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .sb-col-num {
+          text-align: right;
+          font-variant-numeric: tabular-nums;
+        }
+        .sb-player-row {
+          padding-top: 11px;
+          padding-bottom: 11px;
+          border-radius: 8px;
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          background: rgba(20, 22, 28, 0.72);
+          position: relative;
+        }
+        .sb-player-row.sb-team-blue {
+          border-left: 3px solid var(--hud-blue);
+          background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(20, 22, 28, 0.78) 45%);
+        }
+        .sb-player-row.sb-team-red {
+          border-left: 3px solid var(--hud-red);
+          background: linear-gradient(90deg, rgba(244, 63, 94, 0.12), rgba(20, 22, 28, 0.78) 45%);
+        }
+        .sb-player-cell {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          min-width: 0;
+        }
+        .sb-team-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          flex-shrink: 0;
+        }
+        .sb-team-blue .sb-team-dot {
+          background: var(--hud-blue);
+          box-shadow: 0 0 8px var(--hud-blue);
+        }
+        .sb-team-red .sb-team-dot {
+          background: var(--hud-red);
+          box-shadow: 0 0 8px var(--hud-red);
+        }
+        .sb-player-name {
+          font-size: 14px;
+          font-weight: 700;
+          color: var(--text-primary);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .sb-role-tag {
+          font-size: 9px;
+          font-weight: 700;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+          padding: 2px 6px;
+          border-radius: 4px;
+          background: rgba(255, 255, 255, 0.07);
+          color: var(--text-secondary);
+          flex-shrink: 0;
+        }
+        .sb-role-tag.is-you {
+          background: rgba(56, 189, 248, 0.18);
+          color: #7dd3fc;
+          border: 1px solid rgba(56, 189, 248, 0.32);
+        }
+        .sb-stat-val {
+          font-family: 'JetBrains Mono', Consolas, monospace !important;
+          font-size: 14.5px;
+          font-weight: 700;
+          color: var(--text-primary);
+          text-align: right;
+          font-variant-numeric: tabular-nums;
+        }
+        .sb-ping-cell {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 6px;
+          font-family: 'JetBrains Mono', Consolas, monospace !important;
+          font-size: 12.5px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+        }
+        .sb-ping-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          flex-shrink: 0;
+        }
+        .sb-ping-good { color: #10b981; }
+        .sb-ping-good .sb-ping-dot { background: #10b981; box-shadow: 0 0 6px #10b981; }
+        .sb-ping-warn { color: #f59e0b; }
+        .sb-ping-warn .sb-ping-dot { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+        .sb-ping-bad { color: #f43f5e; }
+        .sb-ping-bad .sb-ping-dot { background: #f43f5e; box-shadow: 0 0 6px #f43f5e; }
+        .sb-ping-local { color: #94a3b8; }
+        .sb-ping-local .sb-ping-dot { background: #64748b; }
+        .sb-ping-unknown { color: #64748b; }
+        .sb-ping-unknown .sb-ping-dot { background: #475569; }
+        .sb-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 9px 20px;
+          background: rgba(255, 255, 255, 0.02);
+          border-top: 1px solid rgba(255, 255, 255, 0.06);
+          font-size: 10.5px;
+          color: var(--text-muted);
+          letter-spacing: 0.4px;
+        }
+        .sb-keycap {
+          display: inline-block;
+          padding: 1px 6px;
+          border-radius: 4px;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: var(--text-secondary);
+          font-size: 9.5px;
+          font-weight: 700;
+          letter-spacing: 0.8px;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    let overlay = document.getElementById('scoreboard-overlay');
+    if (!overlay) {
+      const host = this.hudLayer || document.body;
+      if (!host) return;
+      overlay = document.createElement('div');
+      overlay.id = 'scoreboard-overlay';
+      overlay.innerHTML = `
+        <div class="sb-card">
+          <div class="sb-header">
+            <div class="sb-title-wrap">
+              <span class="sb-title">SCOREBOARD</span>
+              <span class="sb-mode-pill" id="sb-mode-pill">BOT DUEL</span>
+            </div>
+            <div class="sb-score-summary" id="sb-score-summary">
+              <span class="sb-score-blue" id="sb-score-local">0</span>
+              <span class="sb-score-sep">:</span>
+              <span class="sb-score-red" id="sb-score-remote">0</span>
+            </div>
+          </div>
+          <div class="sb-table">
+            <div class="sb-row sb-row-head">
+              <span>PLAYER</span>
+              <span class="sb-col-num">KILLS</span>
+              <span class="sb-col-num">DEATHS</span>
+              <span class="sb-col-num">PING</span>
+            </div>
+            <div id="scoreboard-rows"></div>
+          </div>
+          <div class="sb-footer">
+            <span id="sb-footer-status">Offline Match</span>
+            <span>Release <span class="sb-keycap">TAB</span> to close</span>
+          </div>
+        </div>
+      `;
+      host.appendChild(overlay);
+    }
+
+    this.scoreboardEl = overlay;
+    this.scoreboardRowsEl = overlay.querySelector('#scoreboard-rows');
+    this.scoreboardModeEl = overlay.querySelector('#sb-mode-pill');
+    this.scoreboardScoreLocalEl = overlay.querySelector('#sb-score-local');
+    this.scoreboardScoreRemoteEl = overlay.querySelector('#sb-score-remote');
+    this.scoreboardFooterEl = overlay.querySelector('#sb-footer-status');
+  }
+
+  setupScoreboardListeners() {
+    if (typeof window === 'undefined') return;
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' && e.code !== 'Tab') return;
+
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      const canShow =
+        this.isHUDVisible() &&
+        !this.isMainMenuOpen() &&
+        !this.isPauseMenuOpen() &&
+        !this.isOptionsOpen() &&
+        !this.isWeaponSelectOpen() &&
+        !this.isGameOverOpen();
+
+      if (!canShow) return;
+
+      e.preventDefault();
+      if (!e.repeat) {
+        this.showScoreboard(true);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key !== 'Tab' && e.code !== 'Tab') return;
+      if (this.scoreboardVisible) {
+        e.preventDefault();
+        this.showScoreboard(false);
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      if (this.scoreboardVisible) this.showScoreboard(false);
+    });
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.scoreboardVisible) {
+          this.showScoreboard(false);
+        }
+      });
+    }
+  }
+
+  showScoreboard(visible) {
+    this.ensureScoreboardSetup();
+    if (!this.scoreboardEl) return;
+    this.scoreboardVisible = Boolean(visible);
+    if (this.scoreboardVisible) {
+      this.renderScoreboard();
+      this.scoreboardEl.style.display = 'flex';
+    } else {
+      this.scoreboardEl.style.display = 'none';
+    }
+  }
+
+  setTeams(localTeam = 'blue', remoteTeam = 'red') {
+    this.localTeam = localTeam === 'red' ? 'red' : 'blue';
+    this.remoteTeam = remoteTeam === 'blue' ? 'blue' : 'red';
+    this.scoreboardState.localPlayer.team = this.localTeam;
+    this.scoreboardState.remotePlayer.team = this.remoteTeam;
+    this.applyBannerTeamStyling();
+    if (this.scoreboardVisible) this.renderScoreboard();
+  }
+
+  applyBannerTeamStyling() {
+    const localClass = this.localTeam === 'red' ? 'team-enemy' : 'team-player';
+    const remoteClass = this.remoteTeam === 'blue' ? 'team-player' : 'team-enemy';
+    if (this.scorePlayerEl) {
+      this.scorePlayerEl.classList.remove('team-player', 'team-enemy');
+      this.scorePlayerEl.classList.add(localClass);
+    }
+    if (this.scoreEnemyEl) {
+      this.scoreEnemyEl.classList.remove('team-player', 'team-enemy');
+      this.scoreEnemyEl.classList.add(remoteClass);
+    }
+  }
+
+  updateScoreboardData(data = {}) {
+    if (data.mode !== undefined) this.scoreboardState.mode = data.mode;
+    if (data.roomCode !== undefined) this.scoreboardState.roomCode = data.roomCode;
+    if (data.isP2P !== undefined) this.scoreboardState.isP2P = Boolean(data.isP2P);
+
+    if (data.localPlayer) {
+      this.scoreboardState.localPlayer = {
+        ...this.scoreboardState.localPlayer,
+        ...data.localPlayer
+      };
+      if (data.localPlayer.team) {
+        this.localTeam = data.localPlayer.team === 'red' ? 'red' : 'blue';
+        this.scoreboardState.localPlayer.team = this.localTeam;
+      }
+    }
+    if (data.remotePlayer) {
+      this.scoreboardState.remotePlayer = {
+        ...this.scoreboardState.remotePlayer,
+        ...data.remotePlayer
+      };
+      if (data.remotePlayer.name) {
+        this.remotePlayerName = data.remotePlayer.name;
+      }
+      if (data.remotePlayer.team) {
+        this.remoteTeam = data.remotePlayer.team === 'blue' ? 'blue' : 'red';
+        this.scoreboardState.remotePlayer.team = this.remoteTeam;
+      }
+    }
+
+    this.applyBannerTeamStyling();
+    if (this.scoreboardVisible) {
+      this.renderScoreboard();
+    }
+  }
+
+  resetScoreboard() {
+    this.remotePlayerName = 'CRIMSON BOT';
+    this.localTeam = 'blue';
+    this.remoteTeam = 'red';
+    this.scoreboardState = {
+      mode: 'BOT DUEL',
+      roomCode: null,
+      isP2P: false,
+      localPlayer: {
+        name: this.localPlayerName || 'PLAYER',
+        kills: 0,
+        deaths: 0,
+        ping: 0,
+        role: 'YOU',
+        team: 'blue'
+      },
+      remotePlayer: {
+        name: 'CRIMSON BOT',
+        kills: 0,
+        deaths: 0,
+        ping: 0,
+        role: 'BOT',
+        team: 'red'
+      }
+    };
+    this.applyBannerTeamStyling();
+    if (this.scoreboardVisible) {
+      this.renderScoreboard();
+    }
+  }
+
+  formatPingInfo(ping, isBot = false) {
+    if (isBot) {
+      return { text: '0 ms', cls: 'sb-ping-local' };
+    }
+    if (typeof ping !== 'number' || Number.isNaN(ping) || ping < 0) {
+      return { text: '-- ms', cls: 'sb-ping-unknown' };
+    }
+    const ms = Math.round(ping);
+    if (ms < 60) return { text: `${ms} ms`, cls: 'sb-ping-good' };
+    if (ms <= 120) return { text: `${ms} ms`, cls: 'sb-ping-warn' };
+    return { text: `${ms} ms`, cls: 'sb-ping-bad' };
+  }
+
+  renderScoreboard() {
+    if (!this.scoreboardEl || !this.scoreboardRowsEl) return;
+
+    const state = this.scoreboardState;
+    if (this.scoreboardModeEl) {
+      this.scoreboardModeEl.textContent = state.roomCode
+        ? `${state.mode} • ${state.roomCode}`
+        : state.mode;
+    }
+
+    if (this.scoreboardScoreLocalEl) {
+      this.scoreboardScoreLocalEl.textContent = state.localPlayer.kills ?? 0;
+      const localTeam = state.localPlayer.team || this.localTeam || 'blue';
+      this.scoreboardScoreLocalEl.className = localTeam === 'red' ? 'sb-score-red' : 'sb-score-blue';
+    }
+    if (this.scoreboardScoreRemoteEl) {
+      this.scoreboardScoreRemoteEl.textContent = state.remotePlayer.kills ?? 0;
+      const remoteTeam = state.remotePlayer.team || this.remoteTeam || 'red';
+      this.scoreboardScoreRemoteEl.className = remoteTeam === 'blue' ? 'sb-score-blue' : 'sb-score-red';
+    }
+
+    if (this.scoreboardFooterEl) {
+      this.scoreboardFooterEl.textContent = state.isP2P
+        ? 'P2P Direct Match • Live RTT Ping'
+        : 'Offline Practice vs AI';
+    }
+
+    const entries = [
+      { ...state.localPlayer, isLocal: true, isBot: false },
+      { ...state.remotePlayer, isLocal: false, isBot: !state.isP2P }
+    ];
+
+    entries.sort((a, b) => {
+      if ((b.kills || 0) !== (a.kills || 0)) return (b.kills || 0) - (a.kills || 0);
+      if ((a.deaths || 0) !== (b.deaths || 0)) return (a.deaths || 0) - (b.deaths || 0);
+      return a.isLocal ? -1 : 1;
+    });
+
+    this.scoreboardRowsEl.innerHTML = entries.map((p) => {
+      const resolvedTeam = p.team || (p.isLocal ? 'blue' : 'red');
+      const teamClass = resolvedTeam === 'red' ? 'sb-team-red' : 'sb-team-blue';
+      const pingInfo = this.formatPingInfo(p.ping, p.isBot);
+      const roleLabel = p.isLocal ? 'YOU' : (p.role || (p.isBot ? 'BOT' : 'PEER'));
+      const roleClass = p.isLocal ? 'sb-role-tag is-you' : 'sb-role-tag';
+      const kills = Number.isFinite(p.kills) ? p.kills : 0;
+      const deaths = Number.isFinite(p.deaths) ? p.deaths : 0;
+
+      return `
+        <div class="sb-row sb-player-row ${teamClass}">
+          <div class="sb-player-cell">
+            <span class="sb-team-dot"></span>
+            <span class="sb-player-name">${this.escapeHtml(p.name || 'PLAYER')}</span>
+            <span class="${roleClass}">${this.escapeHtml(roleLabel)}</span>
+          </div>
+          <span class="sb-stat-val">${kills}</span>
+          <span class="sb-stat-val">${deaths}</span>
+          <div class="sb-ping-cell ${pingInfo.cls}">
+            <span class="sb-ping-dot"></span>
+            <span>${pingInfo.text}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // =========================================================================
+  // MULTIPLAYER LOBBY UI (SHAREABLE CODE, PLAYER LIST, TEAM SELECTION, START)
+  // =========================================================================
+  getShareableRoomUrl(roomCode) {
+    if (!roomCode) return '';
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', roomCode);
+      return url.toString();
+    } catch (_) {
+      return roomCode;
+    }
+  }
+
+  async copyTextToClipboard(text) {
+    if (!text) return false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  flashCopyFeedback(el, tempText, restoreTextOrGetter) {
+    if (!el) return;
+    const prevTimer = this._copyCodeTimers.get(el);
+    if (prevTimer) clearTimeout(prevTimer);
+    el.textContent = tempText;
+    el.classList.add('copied');
+    const timer = setTimeout(() => {
+      el.classList.remove('copied');
+      el.textContent = typeof restoreTextOrGetter === 'function'
+        ? restoreTextOrGetter()
+        : restoreTextOrGetter;
+      this._copyCodeTimers.delete(el);
+    }, 1300);
+    this._copyCodeTimers.set(el, timer);
+  }
+
+  buildLobbyMarkup(prefix) {
+    const isHostPrefix = prefix === 'host';
+    const statusMsgId = isHostPrefix ? 'host-status-msg' : 'join-lobby-status-msg';
+    const rolePill = isHostPrefix ? 'HOST' : 'CLIENT';
+    return `
+      <div class="mp-lobby-header">
+        <div class="mp-lobby-title-wrap">
+          <span class="panel-title">Multiplayer Lobby</span>
+          <span class="mp-role-pill ${isHostPrefix ? 'is-host' : ''}">${rolePill}</span>
+        </div>
+        <button type="button" class="mp-btn-ghost" id="btn-${prefix}-leave">Leave</button>
+      </div>
+
+      <div class="mp-section">
+        <div class="mp-section-head">
+          <span class="mp-label">Shareable Room Code</span>
+          <span class="mp-hint">Click code or copy invite link</span>
+        </div>
+        <div class="mp-code-row">
+          <div class="room-code-display mp-code-box" id="${prefix}-room-code" title="Click to copy room code">GENERATING...</div>
+          <button type="button" class="mp-btn-action" id="btn-${prefix}-copy-code">Copy Code</button>
+          <button type="button" class="mp-btn-action mp-btn-link" id="btn-${prefix}-copy-link">Copy Link</button>
+        </div>
+      </div>
+
+      <div class="mp-section">
+        <div class="mp-section-head">
+          <span class="mp-label">Team Selection</span>
+          ${isHostPrefix ? '<button type="button" class="mp-btn-ghost mp-btn-swap" id="btn-host-swap-teams">Swap Teams</button>' : '<span class="mp-hint">Pick your side</span>'}
+        </div>
+        <div class="mp-team-grid">
+          <button type="button" class="mp-team-card mp-team-blue" data-team="blue" id="${prefix}-team-blue">
+            <div class="mp-team-card-top">
+              <span class="mp-team-dot"></span>
+              <span class="mp-team-name">BLUE TEAM</span>
+            </div>
+            <span class="mp-team-slot-info" data-team-info="blue">Open</span>
+          </button>
+          <button type="button" class="mp-team-card mp-team-red" data-team="red" id="${prefix}-team-red">
+            <div class="mp-team-card-top">
+              <span class="mp-team-dot"></span>
+              <span class="mp-team-name">RED TEAM</span>
+            </div>
+            <span class="mp-team-slot-info" data-team-info="red">Open</span>
+          </button>
+        </div>
+        <div class="mp-team-warning" id="${prefix}-team-warning" style="display: none;">
+          Both players are on the same team — switch to opposing teams to start.
+        </div>
+      </div>
+
+      <div class="mp-section">
+        <div class="mp-section-head">
+          <span class="mp-label">Players</span>
+          <span class="mp-count-pill" id="${prefix}-player-count">1 / 2</span>
+        </div>
+        <div class="mp-player-list" id="${prefix}-player-list"></div>
+      </div>
+
+      <div class="status-text mp-status-row">
+        <div class="status-dot" id="${prefix}-status-dot"></div>
+        <span id="${statusMsgId}">Waiting for opponent...</span>
+      </div>
+
+      ${isHostPrefix
+        ? '<button type="button" class="btn btn-primary mp-start-btn" id="btn-start-hosted-game" disabled>Start Match</button>'
+        : '<div class="mp-client-wait-banner" id="join-wait-banner">Waiting for host to start the match...</div>'}
+    `;
+  }
+
+  ensureMultiplayerLobbyUI() {
+    if (typeof document === 'undefined') return;
+
+    if (!document.getElementById('mp-lobby-dynamic-styles') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'mp-lobby-dynamic-styles';
+      style.textContent = `
+        .mp-lobby-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding-bottom: 8px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .mp-lobby-title-wrap {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .mp-role-pill {
+          font-size: 9.5px;
+          font-weight: 700;
+          letter-spacing: 1px;
+          padding: 2px 7px;
+          border-radius: 9999px;
+          background: rgba(56, 189, 248, 0.14);
+          border: 1px solid rgba(56, 189, 248, 0.35);
+          color: #7dd3fc;
+          text-transform: uppercase;
+        }
+        .mp-role-pill.is-host {
+          background: rgba(226, 180, 114, 0.14);
+          border-color: rgba(226, 180, 114, 0.38);
+          color: var(--accent-sand);
+        }
+        .mp-btn-ghost {
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          color: var(--text-secondary);
+          border-radius: 6px;
+          padding: 4px 10px;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.6px;
+          text-transform: uppercase;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .mp-btn-ghost:hover {
+          color: var(--text-primary);
+          border-color: rgba(255, 255, 255, 0.28);
+          background: rgba(255, 255, 255, 0.08);
+        }
+        .mp-section {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+        }
+        .mp-section-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .mp-label {
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          color: var(--text-secondary);
+        }
+        .mp-hint {
+          font-size: 10.5px;
+          color: var(--text-muted);
+        }
+        .mp-code-row {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          gap: 8px;
+          align-items: stretch;
+        }
+        .mp-code-box {
+          padding: 9px 12px;
+          font-size: 16px;
+          letter-spacing: 2px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .mp-code-box.copied {
+          border-color: var(--hud-green);
+          color: var(--hud-green);
+          background: rgba(16, 185, 129, 0.1);
+        }
+        .mp-btn-action {
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: var(--text-primary);
+          border-radius: 8px;
+          padding: 0 11px;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.6px;
+          text-transform: uppercase;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all 0.15s ease;
+        }
+        .mp-btn-action:hover {
+          background: rgba(255, 255, 255, 0.12);
+          border-color: rgba(255, 255, 255, 0.28);
+        }
+        .mp-btn-action.mp-btn-link {
+          border-color: rgba(226, 180, 114, 0.35);
+          color: var(--accent-sand);
+          background: rgba(226, 180, 114, 0.08);
+        }
+        .mp-btn-action.mp-btn-link:hover {
+          background: rgba(226, 180, 114, 0.16);
+          border-color: var(--accent-sand);
+        }
+        .mp-btn-action.copied {
+          border-color: var(--hud-green);
+          color: var(--hud-green);
+          background: rgba(16, 185, 129, 0.14);
+        }
+        .mp-team-grid {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 8px;
+        }
+        .mp-team-card {
+          background: rgba(20, 22, 28, 0.85);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 8px;
+          padding: 9px 11px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 4px;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          text-align: left;
+        }
+        .mp-team-card:hover {
+          background: rgba(28, 30, 38, 0.95);
+          border-color: rgba(255, 255, 255, 0.22);
+        }
+        .mp-team-card-top {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+        }
+        .mp-team-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          flex-shrink: 0;
+        }
+        .mp-team-blue .mp-team-dot {
+          background: var(--hud-blue);
+          box-shadow: 0 0 8px var(--hud-blue);
+        }
+        .mp-team-red .mp-team-dot {
+          background: var(--hud-red);
+          box-shadow: 0 0 8px var(--hud-red);
+        }
+        .mp-team-name {
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.8px;
+          color: var(--text-primary);
+        }
+        .mp-team-slot-info {
+          font-size: 10.5px;
+          color: var(--text-muted);
+          padding-left: 15px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          max-width: 100%;
+        }
+        .mp-team-blue.selected {
+          border-color: var(--hud-blue);
+          background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(20, 22, 28, 0.92));
+          box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+        }
+        .mp-team-blue.selected .mp-team-slot-info { color: #7dd3fc; font-weight: 700; }
+        .mp-team-red.selected {
+          border-color: var(--hud-red);
+          background: linear-gradient(135deg, rgba(244, 63, 94, 0.16), rgba(20, 22, 28, 0.92));
+          box-shadow: 0 0 14px rgba(244, 63, 94, 0.2);
+        }
+        .mp-team-red.selected .mp-team-slot-info { color: #fda4af; font-weight: 700; }
+        .mp-team-warning {
+          font-size: 11px;
+          color: #fbbf24;
+          background: rgba(245, 158, 11, 0.1);
+          border: 1px solid rgba(245, 158, 11, 0.3);
+          border-radius: 6px;
+          padding: 6px 10px;
+        }
+        .mp-count-pill {
+          font-size: 10px;
+          font-weight: 700;
+          padding: 2px 7px;
+          border-radius: 9999px;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          color: var(--text-secondary);
+        }
+        .mp-player-list {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .mp-player-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 8px 11px;
+          border-radius: 8px;
+          background: rgba(20, 22, 28, 0.78);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .mp-player-row.team-blue {
+          border-left: 3px solid var(--hud-blue);
+          background: linear-gradient(90deg, rgba(56, 189, 248, 0.1), rgba(20, 22, 28, 0.85) 55%);
+        }
+        .mp-player-row.team-red {
+          border-left: 3px solid var(--hud-red);
+          background: linear-gradient(90deg, rgba(244, 63, 94, 0.1), rgba(20, 22, 28, 0.85) 55%);
+        }
+        .mp-player-row.empty {
+          border-style: dashed;
+          border-color: rgba(255, 255, 255, 0.12);
+          background: rgba(255, 255, 255, 0.02);
+          color: var(--text-muted);
+          font-size: 11.5px;
+        }
+        .mp-player-left {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          min-width: 0;
+        }
+        .mp-player-name {
+          font-size: 12.5px;
+          font-weight: 700;
+          color: var(--text-primary);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .mp-player-right {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-shrink: 0;
+        }
+        .mp-team-badge {
+          font-size: 9px;
+          font-weight: 700;
+          letter-spacing: 0.8px;
+          text-transform: uppercase;
+          padding: 2px 6px;
+          border-radius: 4px;
+        }
+        .mp-team-badge.blue {
+          background: rgba(56, 189, 248, 0.15);
+          color: #7dd3fc;
+          border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+        .mp-team-badge.red {
+          background: rgba(244, 63, 94, 0.15);
+          color: #fda4af;
+          border: 1px solid rgba(244, 63, 94, 0.35);
+        }
+        .mp-ping-tag {
+          font-family: 'JetBrains Mono', Consolas, monospace !important;
+          font-size: 11px;
+          font-weight: 700;
+        }
+        .mp-status-row {
+          padding-top: 2px;
+        }
+        .status-dot.ready {
+          background: var(--hud-green);
+          box-shadow: 0 0 8px var(--hud-green);
+        }
+        .status-dot.error {
+          background: var(--hud-red);
+          box-shadow: 0 0 8px var(--hud-red);
+        }
+        .mp-start-btn {
+          width: 100%;
+          margin-top: 2px;
+        }
+        .mp-start-btn:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+          transform: none !important;
+          box-shadow: none !important;
+          background: rgba(255, 92, 40, 0.25);
+          border-color: rgba(255, 255, 255, 0.12);
+        }
+        .mp-client-wait-banner {
+          text-align: center;
+          font-size: 11.5px;
+          font-weight: 700;
+          letter-spacing: 0.6px;
+          color: var(--accent-sand);
+          background: rgba(226, 180, 114, 0.08);
+          border: 1px solid rgba(226, 180, 114, 0.25);
+          border-radius: 8px;
+          padding: 10px 14px;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    if (this.hostPanel) {
+      this.hostPanel.innerHTML = this.buildLobbyMarkup('host');
+      this.bindLobbyContainerEvents(this.hostPanel, 'host');
+    }
+
+    if (this.joinPanel && !document.getElementById('join-lobby-wrap')) {
+      const existingInput = this.joinPanel.querySelector('#join-room-input');
+      const existingConfirm = this.joinPanel.querySelector('#btn-confirm-join');
+      const existingStatusBox = this.joinPanel.querySelector('#join-status-box');
+      const existingStatusMsg = this.joinPanel.querySelector('#join-status-msg');
+
+      const connectWrap = document.createElement('div');
+      connectWrap.id = 'join-connect-wrap';
+      connectWrap.style.display = 'flex';
+      connectWrap.style.flexDirection = 'column';
+      connectWrap.style.gap = '10px';
+
+      const headerRow = document.createElement('div');
+      headerRow.className = 'mp-lobby-header';
+      headerRow.innerHTML = `
+        <span class="panel-title">Enter Room Code</span>
+        <button type="button" class="mp-btn-ghost" id="btn-join-cancel">Cancel</button>
+      `;
+
+      const inputRow = document.createElement('div');
+      inputRow.className = 'input-row';
+      if (existingInput) inputRow.appendChild(existingInput);
+      if (existingConfirm) inputRow.appendChild(existingConfirm);
+
+      connectWrap.appendChild(headerRow);
+      connectWrap.appendChild(inputRow);
+      if (existingStatusBox) {
+        if (existingStatusMsg && !existingStatusBox.contains(existingStatusMsg)) {
+          existingStatusBox.appendChild(existingStatusMsg);
+        }
+        connectWrap.appendChild(existingStatusBox);
+      }
+
+      const lobbyWrap = document.createElement('div');
+      lobbyWrap.id = 'join-lobby-wrap';
+      lobbyWrap.style.display = 'none';
+      lobbyWrap.style.flexDirection = 'column';
+      lobbyWrap.style.gap = '12px';
+      lobbyWrap.innerHTML = this.buildLobbyMarkup('join');
+
+      this.joinPanel.innerHTML = '';
+      this.joinPanel.appendChild(connectWrap);
+      this.joinPanel.appendChild(lobbyWrap);
+
+      this.bindLobbyContainerEvents(lobbyWrap, 'join');
+      const cancelBtn = connectWrap.querySelector('#btn-join-cancel');
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          if (this._lobbyCallbacks.onLeaveLobby) this._lobbyCallbacks.onLeaveLobby();
+        });
+      }
+    }
+  }
+
+  bindLobbyContainerEvents(container, prefix) {
+    if (!container) return;
+
+    const codeBox = container.querySelector(`#${prefix}-room-code`);
+    const copyCodeBtn = container.querySelector(`#btn-${prefix}-copy-code`);
+    const copyLinkBtn = container.querySelector(`#btn-${prefix}-copy-link`);
+    const leaveBtn = container.querySelector(`#btn-${prefix}-leave`);
+    const swapBtn = container.querySelector('#btn-host-swap-teams');
+    const teamBtns = container.querySelectorAll('.mp-team-card[data-team]');
+
+    const handleCopyCode = async () => {
+      if (!this._lobbyRoomCode) return;
+      await this.copyTextToClipboard(this._lobbyRoomCode);
+      if (codeBox) this.flashCopyFeedback(codeBox, 'COPIED!', () => this._lobbyRoomCode || 'GENERATING...');
+      if (copyCodeBtn) this.flashCopyFeedback(copyCodeBtn, 'Copied!', 'Copy Code');
+    };
+
+    if (codeBox) codeBox.addEventListener('click', handleCopyCode);
+    if (copyCodeBtn) copyCodeBtn.addEventListener('click', handleCopyCode);
+
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener('click', async () => {
+        if (!this._lobbyRoomCode) return;
+        const shareUrl = this.getShareableRoomUrl(this._lobbyRoomCode);
+        await this.copyTextToClipboard(shareUrl);
+        this.flashCopyFeedback(copyLinkBtn, 'Link Copied!', 'Copy Link');
+      });
+    }
+
+    if (leaveBtn) {
+      leaveBtn.addEventListener('click', () => {
+        if (this._lobbyCallbacks.onLeaveLobby) this._lobbyCallbacks.onLeaveLobby();
+      });
+    }
+
+    if (swapBtn) {
+      swapBtn.addEventListener('click', () => {
+        if (this._lobbyCallbacks.onSwapTeams) this._lobbyCallbacks.onSwapTeams();
+      });
+    }
+
+    teamBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const team = btn.getAttribute('data-team');
+        if (team && this._lobbyCallbacks.onSelectTeam) {
+          this._lobbyCallbacks.onSelectTeam(team);
+        }
+      });
+    });
+  }
+
+  setLobbyCallbacks(callbacks = {}) {
+    this._lobbyCallbacks = { ...this._lobbyCallbacks, ...callbacks };
+  }
+
+  updateMultiplayerLobby(state = {}) {
+    this.ensureMultiplayerLobbyUI();
+    const isHost = Boolean(state.isHost);
+    const isConnected = Boolean(state.isConnected);
+    const roomCode = state.roomCode || null;
+    this._lobbyRoomCode = roomCode;
+
+    const prefix = isHost ? 'host' : 'join';
+    const root = isHost ? this.hostPanel : document.getElementById('join-lobby-wrap');
+
+    if (!isHost) {
+      const connectWrap = document.getElementById('join-connect-wrap');
+      if (connectWrap) connectWrap.style.display = isConnected ? 'none' : 'flex';
+      if (root) root.style.display = isConnected ? 'flex' : 'none';
+      if (!isConnected) return;
+    }
+
+    if (!root) return;
+
+    const codeBox = root.querySelector(`#${prefix}-room-code`);
+    if (codeBox && !codeBox.classList.contains('copied')) {
+      codeBox.textContent = roomCode || 'GENERATING...';
+    }
+
+    const players = Array.isArray(state.players) ? state.players : [];
+    const localPlayer = players.find((p) => p.isLocal) || null;
+    const remotePlayer = players.find((p) => !p.isLocal) || null;
+    const localTeam = (localPlayer && localPlayer.team) || state.localTeam || 'blue';
+    const remoteTeam = (remotePlayer && remotePlayer.team) || state.remoteTeam || 'red';
+
+    const blueCard = root.querySelector(`#${prefix}-team-blue`);
+    const redCard = root.querySelector(`#${prefix}-team-red`);
+    if (blueCard) blueCard.classList.toggle('selected', localTeam === 'blue');
+    if (redCard) redCard.classList.toggle('selected', localTeam === 'red');
+
+    const formatTeamOccupants = (teamKey) => {
+      const occupants = players.filter((p) => p.team === teamKey);
+      if (occupants.length === 0) return 'Open';
+      return occupants.map((p) => (p.isLocal ? `${p.name} (You)` : p.name)).join(' • ');
+    };
+    const blueInfo = root.querySelector('[data-team-info="blue"]');
+    const redInfo = root.querySelector('[data-team-info="red"]');
+    if (blueInfo) blueInfo.textContent = formatTeamOccupants('blue');
+    if (redInfo) redInfo.textContent = formatTeamOccupants('red');
+
+    const hasTeamConflict = Boolean(isConnected && remotePlayer && localTeam === remoteTeam);
+    const warningEl = root.querySelector(`#${prefix}-team-warning`);
+    if (warningEl) {
+      warningEl.style.display = hasTeamConflict ? 'block' : 'none';
+    }
+
+    const swapBtn = root.querySelector('#btn-host-swap-teams');
+    if (swapBtn) {
+      swapBtn.style.display = isConnected ? 'inline-block' : 'none';
+    }
+
+    const countEl = root.querySelector(`#${prefix}-player-count`);
+    if (countEl) {
+      countEl.textContent = `${players.length} / 2`;
+    }
+
+    const listEl = root.querySelector(`#${prefix}-player-list`);
+    if (listEl) {
+      const rowsHtml = players.map((p) => {
+        const team = p.team === 'red' ? 'red' : 'blue';
+        const pingInfo = p.isLocal
+          ? { text: 'LOCAL', cls: 'sb-ping-local' }
+          : this.formatPingInfo(p.ping, false);
+        const hostTag = p.isHost ? '<span class="sb-role-tag">HOST</span>' : '';
+        const youTag = p.isLocal ? '<span class="sb-role-tag is-you">YOU</span>' : '';
+        return `
+          <div class="mp-player-row team-${team}">
+            <div class="mp-player-left">
+              <span class="sb-team-dot"></span>
+              <span class="mp-player-name">${this.escapeHtml(p.name || 'PLAYER')}</span>
+              ${hostTag}
+              ${youTag}
+            </div>
+            <div class="mp-player-right">
+              <span class="mp-team-badge ${team}">${team.toUpperCase()}</span>
+              <span class="mp-ping-tag ${pingInfo.cls}">${pingInfo.text}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const emptyRow = players.length < 2
+        ? `<div class="mp-player-row empty">
+            <span>Waiting for opponent to join...</span>
+            <span>Share room code</span>
+          </div>`
+        : '';
+
+      listEl.innerHTML = rowsHtml + emptyRow;
+    }
+
+    const statusDot = root.querySelector(`#${prefix}-status-dot`);
+    const statusMsg = root.querySelector(isHost ? '#host-status-msg' : '#join-lobby-status-msg');
+    if (statusMsg && state.statusText) {
+      statusMsg.textContent = state.statusText;
+    }
+    if (statusDot) {
+      statusDot.classList.remove('ready', 'error');
+      if (state.statusTone === 'ready') statusDot.classList.add('ready');
+      else if (state.statusTone === 'error') statusDot.classList.add('error');
+    }
+
+    if (isHost) {
+      const startBtn = document.getElementById('btn-start-hosted-game');
+      if (startBtn) {
+        startBtn.style.display = 'flex';
+        startBtn.disabled = !isConnected || hasTeamConflict;
+      }
+    } else {
+      const waitBanner = root.querySelector('#join-wait-banner');
+      if (waitBanner) {
+        waitBanner.textContent = hasTeamConflict
+          ? 'Both players are on the same team — switch sides so host can start.'
+          : 'Waiting for host to start the match...';
+      }
+    }
+  }
+
+  resetMultiplayerLobby() {
+    this._lobbyRoomCode = null;
+    this.localTeam = 'blue';
+    this.remoteTeam = 'red';
+
+    const hostCodeDisplay = document.getElementById('host-room-code');
+    const hostStatusMsg = document.getElementById('host-status-msg');
+    const hostStatusDot = document.getElementById('host-status-dot');
+    const btnStartHostedGame = document.getElementById('btn-start-hosted-game');
+    const hostPlayerList = document.getElementById('host-player-list');
+    const hostPlayerCount = document.getElementById('host-player-count');
+    const hostTeamWarning = document.getElementById('host-team-warning');
+
+    if (hostCodeDisplay) {
+      hostCodeDisplay.classList.remove('copied');
+      hostCodeDisplay.textContent = 'GENERATING...';
+    }
+    if (hostStatusMsg) hostStatusMsg.textContent = 'Initializing PeerJS broker session...';
+    if (hostStatusDot) hostStatusDot.classList.remove('ready', 'error');
+    if (btnStartHostedGame) {
+      btnStartHostedGame.style.display = 'flex';
+      btnStartHostedGame.disabled = true;
+    }
+    if (hostPlayerList) hostPlayerList.innerHTML = '';
+    if (hostPlayerCount) hostPlayerCount.textContent = '1 / 2';
+    if (hostTeamWarning) hostTeamWarning.style.display = 'none';
+
+    const joinConnectWrap = document.getElementById('join-connect-wrap');
+    const joinLobbyWrap = document.getElementById('join-lobby-wrap');
+    const joinStatusBox = document.getElementById('join-status-box');
+    const joinStatusMsg = document.getElementById('join-status-msg');
+    const btnConfirmJoin = document.getElementById('btn-confirm-join');
+
+    if (joinConnectWrap) joinConnectWrap.style.display = 'flex';
+    if (joinLobbyWrap) joinLobbyWrap.style.display = 'none';
+    if (joinStatusBox) joinStatusBox.style.display = 'none';
+    if (joinStatusMsg) joinStatusMsg.textContent = '';
+    if (btnConfirmJoin) {
+      btnConfirmJoin.disabled = false;
+      btnConfirmJoin.textContent = 'Connect';
+    }
+
+    if (this.hostPanel) this.hostPanel.style.display = 'none';
+    if (this.joinPanel) this.joinPanel.style.display = 'none';
   }
 }

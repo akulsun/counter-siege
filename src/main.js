@@ -19,16 +19,54 @@ class Game {
 
     // Audio & Systems
     this.sound = new SoundSystem();
+    this.sound.setCamera(this.camera);
     this.map = new GameMap(this.scene);
     this.player = new Player(this.camera, this.canvas, this.map);
     this.weapons = new WeaponSystem(this.camera, this.scene, this.player, this.sound, this.map);
 
+    // Directional audio proxies & gunfire VFX for Bot & Remote P2P opponent
+    this._remoteMuzzlePos = new THREE.Vector3();
+    this._remoteAimDir = new THREE.Vector3();
+    this._remoteTracerEnd = new THREE.Vector3();
+    this._remoteHitNormal = new THREE.Vector3();
+    this._remoteNormalMatrix = new THREE.Matrix3();
+    this._remoteRaycaster = new THREE.Raycaster();
+    this.remoteMuzzleLight = new THREE.PointLight(0xffb44c, 0, 8, 1.5);
+    this.scene.add(this.remoteMuzzleLight);
+    this.remoteFlashTimer = 0;
+    this.remoteFlashDuration = 0.075;
+    this.remoteFlashBaseIntensity = 8.5;
+
+    this.botSound = this.sound.createDirectionalProxy(() => (
+      this.bot ? this.bot.getMuzzlePosition() : null
+    ));
+    const baseRemoteSound = this.sound.createDirectionalProxy(() => this.getRemoteMuzzlePosition());
+    this.remoteSound = {
+      ...baseRemoteSound,
+      playGunshot: (type, pos) => {
+        baseRemoteSound.playGunshot(type, pos);
+        if (type && type !== 'knife') {
+          this.triggerRemoteFireEffects(type);
+        }
+      }
+    };
+
+    this.botStepTracker = { lastPos: null, distance: 0 };
+    this.remoteStepTracker = { lastPos: null, distance: 0 };
+
     // 1v1 Bot AI (Active by default for solo practice)
-    this.bot = new Bot(this.scene, this.map, this.player, this.sound);
+    this.bot = new Bot(this.scene, this.map, this.player, this.botSound);
     this.weapons.targets = [this.bot];
 
-    // Serverless WebRTC Network Manager
-    this.network = new NetworkManager(this);
+    // Serverless WebRTC Network Manager (routes remote gunfire through spatialized remoteSound)
+    const networkGameView = new Proxy(this, {
+      get: (target, prop) => {
+        if (prop === 'sound') return target.remoteSound;
+        const val = target[prop];
+        return typeof val === 'function' ? val.bind(target) : val;
+      }
+    });
+    this.network = new NetworkManager(networkGameView);
 
     // Scores & Round State
     this.playerScore = 0;
@@ -287,7 +325,7 @@ class Game {
 
       // Ensure Bot is enabled and in the scene
       if (!this.bot) {
-        this.bot = new Bot(this.scene, this.map, this.player, this.sound);
+        this.bot = new Bot(this.scene, this.map, this.player, this.botSound);
         this.setupBotDeathCallback();
       } else {
         if (!this.scene.children.includes(this.bot.root)) {
@@ -361,6 +399,8 @@ class Game {
       this.roundOver = false;
       this.player.canLock = false;
       this.weapons.viewmodelHolder.visible = false;
+      this.weapons.clearEffects();
+      this.clearRemoteFireEffects();
       if (document.exitPointerLock) document.exitPointerLock();
 
       // Disconnect P2P session if active
@@ -394,6 +434,8 @@ class Game {
       this.roundOver = false;
       this.player.canLock = false;
       this.weapons.viewmodelHolder.visible = false;
+      this.weapons.clearEffects();
+      this.clearRemoteFireEffects();
       if (document.exitPointerLock) document.exitPointerLock();
     });
 
@@ -528,6 +570,11 @@ class Game {
     this.peerLoadoutReady = false;
     this.player.canLock = false;
     this.weapons.viewmodelHolder.visible = false;
+    this.weapons.clearEffects();
+    this.clearRemoteFireEffects();
+    if (this.network && this.network.remotePlayer) {
+      this.network.remotePlayer.resetInterpolation();
+    }
 
     if (document.exitPointerLock) {
       document.exitPointerLock();
@@ -627,6 +674,8 @@ class Game {
     }
 
     this.player.respawn(mySpawn, myYaw);
+    this.sound.updateListener(this.camera);
+    this.resetFootstepTrackers();
 
     if (this.bot) {
       this.bot.respawn();
@@ -637,6 +686,8 @@ class Game {
     }
 
     this.weapons.resetAllAmmo();
+    this.weapons.clearEffects();
+    this.clearRemoteFireEffects();
     this.weapons.selectWeapon(0);
     this.weapons.viewmodelHolder.visible = true;
     this.player.canLock = true;
@@ -664,6 +715,128 @@ class Game {
     });
   }
 
+  getRemoteMuzzlePosition() {
+    const remote = this.network && this.network.remotePlayer;
+    if (!remote) return null;
+    const crouchAmount = typeof remote.crouchAmount === 'number'
+      ? remote.crouchAmount
+      : (remote.isCrouching ? 1 : 0);
+    const eyeY = THREE.MathUtils.lerp(1.05, 0.72, crouchAmount);
+    const yaw = remote.yaw || 0;
+    const leanRightOffset = (remote.lean || 0) * 0.42;
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+    return this._remoteMuzzlePos.set(
+      remote.position.x + forwardX * 0.45 + rightX * (0.25 + leanRightOffset),
+      remote.position.y + eyeY,
+      remote.position.z + forwardZ * 0.45 + rightZ * (0.25 + leanRightOffset)
+    );
+  }
+
+  triggerRemoteFireEffects(weaponId) {
+    const remote = this.network && this.network.remotePlayer;
+    const muzzlePos = this.getRemoteMuzzlePosition();
+    if (!remote || !muzzlePos || remote.isDead) return;
+
+    const weaponDef = this.weapons && this.weapons.allWeapons ? this.weapons.allWeapons[weaponId] : null;
+    const mScale = (weaponDef && weaponDef.muzzleScale) ? weaponDef.muzzleScale : 1.0;
+
+    // Brief dynamic muzzle flash lighting at remote player's barrel
+    this.remoteMuzzleLight.position.copy(muzzlePos);
+    this.remoteFlashBaseIntensity = 8.0 * mScale;
+    this.remoteMuzzleLight.intensity = this.remoteFlashBaseIntensity;
+    this.remoteFlashTimer = this.remoteFlashDuration;
+
+    // Brief bullet tracer line + impact particle burst along remote aim
+    const yaw = remote.yaw || 0;
+    const pitch = remote.pitch || 0;
+    const cosPitch = Math.cos(pitch);
+    this._remoteAimDir.set(
+      -Math.sin(yaw) * cosPitch,
+      Math.sin(pitch),
+      -Math.cos(yaw) * cosPitch
+    ).normalize();
+
+    this._remoteRaycaster.set(muzzlePos, this._remoteAimDir);
+    this._remoteRaycaster.near = 0.1;
+    this._remoteRaycaster.far = 120;
+
+    const mapHits = this._remoteRaycaster.intersectObjects(this.map.colliderMeshes, false);
+    const tracerOpts = weaponDef
+      ? this.weapons.getWeaponTracerOptions(weaponDef)
+      : { color: 0xffe68a, duration: 0.072, opacity: 0.85 };
+
+    if (mapHits.length > 0) {
+      const hit = mapHits[0];
+      this.weapons.spawnTracer(muzzlePos, hit.point, tracerOpts);
+      if (hit.face) {
+        this._remoteNormalMatrix.getNormalMatrix(hit.object.matrixWorld);
+        this._remoteHitNormal.copy(hit.face.normal).applyMatrix3(this._remoteNormalMatrix).normalize();
+      } else {
+        this._remoteHitNormal.copy(this._remoteAimDir).negate();
+      }
+      this.weapons.spawnImpactBurst(hit.point, this._remoteHitNormal, { isPlayer: false, count: 6 });
+    } else {
+      this._remoteTracerEnd.copy(muzzlePos).addScaledVector(this._remoteAimDir, 90);
+      this.weapons.spawnTracer(muzzlePos, this._remoteTracerEnd, tracerOpts);
+    }
+  }
+
+  clearRemoteFireEffects() {
+    this.remoteFlashTimer = 0;
+    if (this.remoteMuzzleLight) {
+      this.remoteMuzzleLight.intensity = 0;
+    }
+  }
+
+  resetFootstepTrackers() {
+    this.botStepTracker.lastPos = null;
+    this.botStepTracker.distance = 0;
+    this.remoteStepTracker.lastPos = null;
+    this.remoteStepTracker.distance = 0;
+  }
+
+  updateEntityFootsteps(entity, tracker, dt) {
+    if (!entity || entity.isDead) {
+      tracker.lastPos = null;
+      tracker.distance = 0;
+      return;
+    }
+
+    const pos = entity.position;
+    if (!tracker.lastPos) {
+      tracker.lastPos = pos.clone();
+      return;
+    }
+
+    const dx = pos.x - tracker.lastPos.x;
+    const dz = pos.z - tracker.lastPos.z;
+    const dy = Math.abs(pos.y - tracker.lastPos.y);
+    const horizDist = Math.hypot(dx, dz);
+    tracker.lastPos.copy(pos);
+
+    // Ignore spawns or teleports
+    if (horizDist > 2.0 || dy > 1.5) {
+      tracker.distance = 0;
+      return;
+    }
+
+    // Ignore tiny interpolation residuals when stationary
+    const speed = dt > 0 ? horizDist / dt : 0;
+    if (speed < 0.3) return;
+
+    tracker.distance += horizDist;
+    const baseInterval = (this.player && this.player.stepInterval) || 1.9;
+    const threshold = entity.isCrouching ? (baseInterval * 1.3) : baseInterval;
+    if (tracker.distance >= threshold) {
+      tracker.distance = 0;
+      const volumeScale = entity.isCrouching ? 0.35 : 1.0;
+      this.sound.playFootstep(pos, volumeScale);
+    }
+  }
+
   animate() {
     requestAnimationFrame(this.animate);
     const dt = this.clock.getDelta();
@@ -682,14 +855,22 @@ class Game {
 
     if (this.isRunning) {
       this.player.update(dt);
+      this.sound.updateListener(this.camera);
 
       if (this.bot && !this.roundOver) {
         this.bot.update(dt);
+        this.updateEntityFootsteps(this.bot, this.botStepTracker, dt);
       }
 
-      this.network.update(dt);
+      const networkDt = Math.min(dt, 0.1);
+      this.network.update(networkDt);
+      if (!this.roundOver) {
+        this.updateEntityFootsteps(this.network.remotePlayer, this.remoteStepTracker, networkDt);
+      }
       if (!this.player.isDead) {
         this.weapons.update(dt);
+      } else {
+        this.weapons.updateEffects(dt);
       }
 
       // Match timer countdown only while round is active
@@ -708,6 +889,19 @@ class Game {
           this.ui.showGameOver(false, drawTitle, 'Time expired without elimination.', isP2P);
           if (document.exitPointerLock) document.exitPointerLock();
         }
+      }
+    } else {
+      this.sound.updateListener(this.camera);
+      this.weapons.updateEffects(dt);
+    }
+
+    if (this.remoteFlashTimer > 0) {
+      this.remoteFlashTimer -= dt;
+      if (this.remoteFlashTimer <= 0) {
+        this.remoteMuzzleLight.intensity = 0;
+      } else {
+        const t = this.remoteFlashTimer / this.remoteFlashDuration;
+        this.remoteMuzzleLight.intensity = this.remoteFlashBaseIntensity * t * t;
       }
     }
 
