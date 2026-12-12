@@ -746,8 +746,12 @@ export class NetworkManager {
   swapTeams() {
     if (!this.isHost) return;
     const prevLocal = this.localTeam;
-    this.localTeam = this.remoteTeam === 'blue' ? 'blue' : 'red';
-    this.remoteTeam = prevLocal === 'red' ? 'red' : 'blue';
+    if (this.localTeam === this.remoteTeam) {
+      this.remoteTeam = prevLocal === 'blue' ? 'red' : 'blue';
+    } else {
+      this.localTeam = this.remoteTeam === 'blue' ? 'blue' : 'red';
+      this.remoteTeam = prevLocal === 'red' ? 'red' : 'blue';
+    }
     this.syncLobbyToUI();
     if (this.isConnected) {
       this.sendLobbySync();

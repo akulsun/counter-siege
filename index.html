@@ -979,6 +979,7 @@
       align-items: center;
       justify-content: center;
       padding: 24px;
+      overflow-y: auto;
       animation: modalFadeIn 0.22s var(--ease-tactical);
       z-index: 100;
     }
@@ -987,6 +988,8 @@
     .menu-card {
       width: 100%;
       max-width: 580px;
+      margin: auto;
+      flex-shrink: 0;
       background: rgba(13, 13, 16, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 18px;
