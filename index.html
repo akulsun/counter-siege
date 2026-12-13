@@ -1282,26 +1282,33 @@
     }
 
     /* ==========================================================================
-       PRE-ROUND WEAPON SELECTION MODAL (TACTICAL ARSENAL)
+       PRE-ROUND WEAPON SELECTION MODAL (TACTICAL ARMORY REVAMP)
        ========================================================================== */
     .weapon-select-backdrop {
       z-index: 110;
       display: none; /* activated before rounds */
+      padding: 18px 24px;
     }
 
     .weapon-select-card {
       width: 100%;
-      max-width: 860px;
-      background: rgba(13, 13, 16, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      max-width: 1020px;
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      background:
+        radial-gradient(circle at 50% -10%, rgba(226, 180, 114, 0.08), transparent 55%),
+        rgba(11, 12, 15, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.11);
       border-radius: 18px;
-      padding: 28px 36px;
-      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      padding: 24px 30px 22px;
+      box-shadow:
+        0 34px 90px rgba(0, 0, 0, 0.92),
+        0 0 60px rgba(255, 92, 40, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
       display: flex;
       flex-direction: column;
       gap: 16px;
       position: relative;
-      overflow: hidden;
       backdrop-filter: blur(28px);
       -webkit-backdrop-filter: blur(28px);
     }
@@ -1310,126 +1317,248 @@
       content: '';
       position: absolute;
       top: 0;
-      left: 15%;
-      right: 15%;
+      left: 12%;
+      right: 12%;
       height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(226, 180, 114, 0.75), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255, 92, 40, 0.7), rgba(226, 180, 114, 0.9), rgba(255, 92, 40, 0.7), transparent);
+      pointer-events: none;
     }
 
     .ws-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
       border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: 12px;
+      padding-bottom: 14px;
+    }
+
+    .ws-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ws-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent-sand);
+    }
+
+    .ws-eyebrow::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-warm);
+      box-shadow: 0 0 8px var(--accent-warm);
     }
 
     .ws-title {
-      font-family: var(--font-display);
-      font-size: 24px;
-      font-weight: 700;
+      font-family: var(--font-brand) !important;
+      font-style: normal !important;
+      font-size: 26px;
+      font-weight: 800;
       color: var(--text-primary);
-      letter-spacing: 1px;
+      letter-spacing: 1.5px;
       margin: 0;
+      line-height: 1.05;
       text-transform: uppercase;
     }
 
-    .ws-subtitle {
-      font-size: 12.5px;
-      font-family: var(--font-ui);
-      color: var(--text-secondary);
-      margin: 0;
+    .ws-loadout-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ws-summary-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      font-size: 11px;
+      color: var(--text-primary);
+      letter-spacing: 0.5px;
+    }
+
+    .ws-summary-slot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 4px;
+      background: rgba(226, 180, 114, 0.16);
+      border: 1px solid rgba(226, 180, 114, 0.35);
+      color: var(--accent-sand);
+      font-size: 10px;
+      font-weight: 700;
+      font-style: normal !important;
+    }
+
+    .ws-summary-name {
+      font-weight: 700;
+      color: #f8fafc;
+      text-transform: uppercase;
     }
 
     .ws-section {
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
     }
 
     .ws-section-title {
-      font-size: 11px;
+      font-size: 10.5px;
       font-family: var(--font-display);
       font-weight: 700;
       color: var(--text-secondary);
-      letter-spacing: 1.8px;
+      letter-spacing: 2px;
       text-transform: uppercase;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+    }
+
+    .ws-slot-tag {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--accent-sand);
+      font-size: 9.5px;
+      letter-spacing: 1.2px;
     }
 
     .ws-section-title::after {
       content: '';
       flex: 1;
       height: 1px;
-      background: var(--border-subtle);
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), transparent);
     }
 
     .ws-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
     }
 
     .ws-weapon-card {
-      background: rgba(18, 18, 22, 0.75);
+      background: linear-gradient(165deg, rgba(22, 23, 28, 0.88) 0%, rgba(13, 14, 18, 0.95) 100%);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 14px 16px;
+      border-radius: 12px;
+      padding: 13px 14px 12px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       gap: 10px;
       position: relative;
-      transition: all 0.2s var(--ease-tactical);
+      overflow: hidden;
+      transition: transform 0.2s var(--ease-tactical), border-color 0.2s var(--ease-tactical), box-shadow 0.2s var(--ease-tactical), background 0.2s var(--ease-tactical);
       user-select: none;
     }
 
+    .ws-weapon-card::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: transparent;
+      transition: background 0.2s var(--ease-tactical);
+    }
+
     .ws-weapon-card:hover {
-      background: rgba(28, 28, 34, 0.92);
-      border-color: rgba(226, 180, 114, 0.4);
+      background: linear-gradient(165deg, rgba(30, 31, 38, 0.96) 0%, rgba(18, 19, 24, 0.98) 100%);
+      border-color: rgba(226, 180, 114, 0.42);
       transform: translateY(-2px);
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65);
     }
 
     .ws-weapon-card.selected {
-      background: rgba(30, 30, 38, 0.98);
+      background: linear-gradient(165deg, rgba(38, 34, 29, 0.92) 0%, rgba(17, 17, 21, 0.99) 100%);
       border-color: var(--accent-sand);
-      box-shadow: 0 0 24px rgba(226, 180, 114, 0.22), 0 8px 24px rgba(0, 0, 0, 0.7);
+      box-shadow:
+        0 0 28px rgba(226, 180, 114, 0.18),
+        0 12px 28px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(226, 180, 114, 0.22);
+    }
+
+    .ws-weapon-card.selected::after {
+      background: linear-gradient(90deg, transparent, var(--accent-sand), transparent);
     }
 
     .ws-card-header {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ws-card-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .ws-role-tag {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      transition: color 0.18s;
+    }
+
+    .ws-weapon-card.selected .ws-role-tag {
+      color: rgba(226, 180, 114, 0.85);
     }
 
     .ws-weapon-name {
       font-family: var(--font-display);
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 700;
       color: var(--text-primary);
-      letter-spacing: 0.8px;
+      letter-spacing: 0.7px;
       text-transform: uppercase;
+      line-height: 1.1;
     }
 
     .ws-weapon-card.selected .ws-weapon-name {
       color: var(--accent-sand);
+      text-shadow: 0 0 14px rgba(226, 180, 114, 0.25);
     }
 
     .ws-check-badge {
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       border: 1.5px solid rgba(255, 255, 255, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
       color: transparent;
-      transition: all 0.15s;
+      flex-shrink: 0;
+      margin-top: 2px;
+      transition: all 0.18s var(--ease-tactical);
     }
 
     .ws-check-badge svg {
-      width: 10px;
-      height: 10px;
+      width: 11px;
+      height: 11px;
       stroke: currentColor;
       stroke-width: 2.8;
       fill: none;
@@ -1439,45 +1568,172 @@
       border-color: var(--accent-sand);
       background: var(--accent-sand);
       color: #0d1017;
+      box-shadow: 0 0 10px rgba(226, 180, 114, 0.45);
+    }
+
+    /* Recessed Tactical Silhouette Display Stage */
+    .ws-silhouette-stage {
+      position: relative;
+      width: 100%;
+      height: 82px;
+      border-radius: 9px;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.045), rgba(7, 8, 10, 0.85) 75%);
+      background-size: 16px 16px, 16px 16px, 100% 100%;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      overflow: hidden;
+      transition: border-color 0.2s var(--ease-tactical), background 0.2s var(--ease-tactical);
+    }
+
+    .ws-silhouette-stage::before,
+    .ws-silhouette-stage::after {
+      content: '';
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-color: rgba(255, 255, 255, 0.14);
+      border-style: solid;
+      pointer-events: none;
+      transition: border-color 0.2s;
+    }
+
+    .ws-silhouette-stage::before {
+      top: 5px;
+      left: 5px;
+      border-width: 1.5px 0 0 1.5px;
+    }
+
+    .ws-silhouette-stage::after {
+      bottom: 5px;
+      right: 5px;
+      border-width: 0 1.5px 1.5px 0;
+    }
+
+    .ws-weapon-card:hover .ws-silhouette-stage {
+      border-color: rgba(226, 180, 114, 0.25);
+    }
+
+    .ws-weapon-card.selected .ws-silhouette-stage {
+      border-color: rgba(226, 180, 114, 0.42);
+      background:
+        linear-gradient(rgba(226, 180, 114, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(226, 180, 114, 0.045) 1px, transparent 1px),
+        radial-gradient(circle at 50% 50%, rgba(226, 180, 114, 0.16), rgba(8, 9, 12, 0.88) 74%);
+      background-size: 16px 16px, 16px 16px, 100% 100%;
+    }
+
+    .ws-weapon-card.selected .ws-silhouette-stage::before,
+    .ws-weapon-card.selected .ws-silhouette-stage::after {
+      border-color: rgba(226, 180, 114, 0.65);
     }
 
     .ws-icon-wrap {
       width: 100%;
-      height: 38px;
+      height: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 2px 4px;
     }
 
     .ws-icon-wrap svg {
       width: 100%;
       height: 100%;
       fill: currentColor;
-      color: rgba(245, 242, 235, 0.4);
-      transition: all 0.18s;
+      color: rgba(236, 240, 248, 0.72);
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+      transition: transform 0.22s var(--ease-tactical), color 0.2s, filter 0.2s;
+    }
+
+    .ws-weapon-card:hover .ws-icon-wrap svg {
+      color: rgba(255, 255, 255, 0.94);
+      transform: scale(1.035);
     }
 
     .ws-weapon-card.selected .ws-icon-wrap svg {
       color: var(--accent-sand);
-      filter: drop-shadow(0 0 8px rgba(226, 180, 114, 0.55));
+      transform: scale(1.045);
+      filter: drop-shadow(0 0 12px rgba(226, 180, 114, 0.45)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9));
     }
 
-    .ws-card-desc {
+    /* Compact Telemetry Stats Row */
+    .ws-stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .ws-stat-pill {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 6px;
+      padding: 5px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+    }
+
+    .ws-weapon-card.selected .ws-stat-pill {
+      background: rgba(226, 180, 114, 0.06);
+      border-color: rgba(226, 180, 114, 0.18);
+    }
+
+    .ws-stat-label {
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .ws-stat-val {
+      font-family: 'JetBrains Mono', Arial, sans-serif !important;
+      font-style: normal !important;
       font-size: 11px;
-      font-family: var(--font-ui);
-      color: var(--text-secondary);
-      line-height: 1.45;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+
+    .ws-weapon-card.selected .ws-stat-val {
+      color: #fff7e6;
+    }
+
+    .ws-power-track {
+      width: 100%;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+
+    .ws-power-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, rgba(226, 180, 114, 0.55), rgba(255, 92, 40, 0.75));
+      transition: filter 0.2s;
+    }
+
+    .ws-weapon-card.selected .ws-power-fill {
+      background: linear-gradient(90deg, var(--accent-sand), var(--accent-warm));
+      box-shadow: 0 0 8px rgba(226, 180, 114, 0.5);
     }
 
     .ws-knife-banner {
       display: flex;
       align-items: center;
       gap: 14px;
-      background: rgba(18, 18, 22, 0.65);
-      border: 1px dashed rgba(226, 180, 114, 0.3);
+      background: rgba(18, 19, 23, 0.72);
+      border: 1px dashed rgba(226, 180, 114, 0.28);
       border-radius: 10px;
-      padding: 11px 18px;
+      padding: 9px 16px;
     }
 
     .ws-knife-badge {
@@ -1519,14 +1775,15 @@
       align-items: center;
       justify-content: space-between;
       border-top: 1px solid var(--border-subtle);
-      padding-top: 16px;
+      padding-top: 14px;
       gap: 16px;
+      flex-wrap: wrap;
     }
 
     .ws-status-box {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       font-size: 12px;
       font-family: var(--font-mono);
       color: var(--text-secondary);
@@ -1539,6 +1796,32 @@
       background: var(--accent-sand);
       box-shadow: 0 0 8px var(--accent-sand);
       animation: pulseDot 1.6s infinite;
+    }
+
+    .ws-footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ws-deploy-hint {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+
+    .ws-deploy-hint kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace !important;
+      font-style: normal !important;
+      font-size: 10px;
+      margin-right: 4px;
     }
 
     .btn-deploy-loadout {
@@ -1556,6 +1839,21 @@
       background: linear-gradient(135deg, #ff6c3b 0%, #f4501a 100%);
       box-shadow: 0 12px 30px rgba(255, 92, 40, 0.55);
       transform: translateY(-2px);
+    }
+
+    @media (max-width: 840px) {
+      .weapon-select-card {
+        padding: 18px 18px;
+      }
+      .ws-grid {
+        grid-template-columns: 1fr;
+      }
+      .ws-silhouette-stage {
+        height: 70px;
+      }
+      .ws-deploy-hint {
+        display: none;
+      }
     }
 
     /* ==========================================================================
@@ -2033,17 +2331,8 @@
       <div class="rack-slot active" data-slot="0" id="rack-slot-0">
         <span class="rack-key">1</span>
         <div class="rack-icon" id="rack-icon-0">
-          <svg viewBox="0 0 100 32">
-            <path d="M2,21 L5,15 L22,12 L30,13.5 L30,18.5 L24,20 L4,24 Z" />
-            <path d="M30,13.5 L52,13.5 L52,20 L30,20 Z" />
-            <path d="M29,20 L24,27.5 C24,29 25,29.5 27.5,29.5 L32,28.5 L34,20 Z" />
-            <path d="M34,20.5 C34.5,23.5 39,23.5 41,20.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-            <path d="M41,20 L42,24 C44,28 47.5,30.5 52,31 C54.5,31 56,30 56,28.5 C52,28 49,25.5 48,20 Z" />
-            <path d="M52,12.5 L67,12.5 L66,19.5 L52,19.5 Z" />
-            <rect x="67" y="14" width="23" height="2.5" />
-            <rect x="66" y="12.5" width="6" height="2" />
-            <polygon points="86,11 88,9 90,11 90,14 86,14" />
-            <polygon points="90,14 97,13 97,16.5 90,16.5" />
+          <svg viewBox="0 0 180 58" aria-label="AK-47">
+            <path fill-rule="evenodd" d="M4,20 L42,17.5 L44,14.5 L81,14.5 L83,12.5 L92,12.5 L93,14.5 L125,14.5 L127,17 L136,17 L138,15.5 L140,15.5 L140,18 L154,18 L157,10.5 L161,10.5 L161,18 L163,18 L164,17 L176,17 L176,22.2 L164,22.2 L163,21.2 L161,21.2 L161,23.2 L126,23.2 L126,22 L159,22 L159,21 L126,21 L126,24 L117,25.5 L94,25 L88,24 L74,24 C77,33 82,42 89,49 L77,53 C71,44 66,34 64,24 L62,24 L62,26.5 L60,29 L51,29 L50,24 L45,38 L38,37.5 L42,24 L37,24 L7,32.5 L4,31 Z M52,24.5 L52,27.8 L59.5,27.8 L59.5,24.5 L57,24.5 C56.8,26 56,27 55,27.3 C55.4,26 55.5,25 55.2,24.5 Z M170,18.4 L170,20.8 L173.8,20.8 L173.8,18.4 Z" />
           </svg>
         </div>
         <span class="rack-name" id="rack-name-0">AK-47</span>
@@ -2053,16 +2342,8 @@
       <div class="rack-slot" data-slot="1" id="rack-slot-1">
         <span class="rack-key">2</span>
         <div class="rack-icon" id="rack-icon-1">
-          <svg viewBox="0 0 100 32">
-            <path fill-rule="evenodd"
-              d="M30,11 L32,9 L34,11 L68,11 L70,9 L72,11 L74,11 L74,18 L30,18 Z M48,11.5 L56,11.5 L56,14.5 L48,14.5 Z" />
-            <line x1="33" y1="12" x2="33" y2="17" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1" />
-            <line x1="35.5" y1="12" x2="35.5" y2="17" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1" />
-            <line x1="38" y1="12" x2="38" y2="17" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1" />
-            <rect x="52" y="18" width="22" height="3" />
-            <path d="M45,18 L46,23 C48,24.5 53,24.5 54,18" fill="none" stroke="currentColor" stroke-width="1.3" />
-            <path d="M49,18 C49,20 50,21 51,21" fill="none" stroke="currentColor" stroke-width="1.1" />
-            <path d="M30,18 C33,18 35,19 36,21 L33,28 C33,29.5 35,30.5 38,30.5 L45,29.5 L47,21 L44,18 Z" />
+          <svg viewBox="0 0 96 64" aria-label="Pistol">
+            <path fill-rule="evenodd" d="M12,12 L15,12 L16,9.5 L19,9.5 L19.5,12 L77,12 L78,9.5 L81,10 L82,12 L84,12 L84,21.5 L82.5,23.5 L82.5,25.8 L60,25.8 L60,36.5 L40.5,36.5 L38,39.5 L39,42.5 L36.5,45.5 L37.5,48.5 L34,51.5 L30,54.5 L10,51 L8,48 L19,27 L12,24 L10,22 L12,19 Z M41,26 L41,34.8 L57.5,34.8 L57.5,26 L49,26 C49,29 51,31.5 53,33 L50.5,33.5 C48,31.5 46.5,29 46.5,26 Z" />
           </svg>
         </div>
         <span class="rack-name" id="rack-name-1">PISTOL</span>
@@ -2096,87 +2377,136 @@
   <div class="weapon-select-backdrop" id="weapon-select-modal" style="display: none;">
     <div class="weapon-select-card">
       <div class="ws-header">
-        <h2 class="ws-title">CHOOSE LOADOUT</h2>
+        <div class="ws-header-left">
+          <span class="ws-eyebrow">ARMORY // PRE-ROUND DEPLOYMENT</span>
+          <h2 class="ws-title">CHOOSE LOADOUT</h2>
+        </div>
+        <div class="ws-loadout-summary" aria-label="Selected Loadout">
+          <div class="ws-summary-chip">
+            <span class="ws-summary-slot">1</span>
+            <span class="ws-summary-name" id="ws-summary-primary">AK-47</span>
+          </div>
+          <div class="ws-summary-chip">
+            <span class="ws-summary-slot">2</span>
+            <span class="ws-summary-name" id="ws-summary-secondary">PISTOL</span>
+          </div>
+          <div class="ws-summary-chip">
+            <span class="ws-summary-slot">3</span>
+            <span class="ws-summary-name">KNIFE</span>
+          </div>
+        </div>
       </div>
 
       <!-- Primary Selection (AK-47, AWP, Shotgun) -->
       <div class="ws-section">
         <div class="ws-section-title">
-          <span>PRIMARY</span>
+          <span class="ws-slot-tag">SLOT 1</span>
+          <span>PRIMARY WEAPON</span>
         </div>
         <div class="ws-grid" id="ws-primary-grid">
           <!-- AK-47 Card -->
           <div class="ws-weapon-card selected" data-weapon-id="ak47" data-slot="primary">
             <div class="ws-card-header">
-              <span class="ws-weapon-name">AK-47</span>
+              <div class="ws-card-title-group">
+                <span class="ws-role-tag">Assault Rifle</span>
+                <span class="ws-weapon-name">AK-47</span>
+              </div>
               <span class="ws-check-badge">
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </span>
             </div>
-            <div class="ws-icon-wrap">
-              <svg viewBox="0 0 100 32">
-                <path d="M2,21 L5,15 L22,12 L30,13.5 L30,18.5 L24,20 L4,24 Z" />
-                <path d="M30,13.5 L52,13.5 L52,20 L30,20 Z" />
-                <path d="M29,20 L24,27.5 C24,29 25,29.5 27.5,29.5 L32,28.5 L34,20 Z" />
-                <path d="M34,20.5 C34.5,23.5 39,23.5 41,20.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-                <path d="M41,20 L42,24 C44,28 47.5,30.5 52,31 C54.5,31 56,30 56,28.5 C52,28 49,25.5 48,20 Z" />
-                <path d="M52,12.5 L67,12.5 L66,19.5 L52,19.5 Z" />
-                <rect x="67" y="14" width="23" height="2.5" />
-                <rect x="66" y="12.5" width="6" height="2" />
-                <polygon points="86,11 88,9 90,11 90,14 86,14" />
-                <polygon points="90,14 97,13 97,16.5 90,16.5" />
-              </svg>
+            <div class="ws-silhouette-stage">
+              <div class="ws-icon-wrap">
+                <svg viewBox="0 0 180 58" aria-label="AK-47 Silhouette">
+                  <path fill-rule="evenodd" d="M4,20 L42,17.5 L44,14.5 L81,14.5 L83,12.5 L92,12.5 L93,14.5 L125,14.5 L127,17 L136,17 L138,15.5 L140,15.5 L140,18 L154,18 L157,10.5 L161,10.5 L161,18 L163,18 L164,17 L176,17 L176,22.2 L164,22.2 L163,21.2 L161,21.2 L161,23.2 L126,23.2 L126,22 L159,22 L159,21 L126,21 L126,24 L117,25.5 L94,25 L88,24 L74,24 C77,33 82,42 89,49 L77,53 C71,44 66,34 64,24 L62,24 L62,26.5 L60,29 L51,29 L50,24 L45,38 L38,37.5 L42,24 L37,24 L7,32.5 L4,31 Z M52,24.5 L52,27.8 L59.5,27.8 L59.5,24.5 L57,24.5 C56.8,26 56,27 55,27.3 C55.4,26 55.5,25 55.2,24.5 Z M170,18.4 L170,20.8 L173.8,20.8 L173.8,18.4 Z" />
+                </svg>
+              </div>
             </div>
-            <div class="ws-card-desc">Full-Auto Rifle • 30 / 90</div>
+            <div class="ws-stats-row">
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">DMG</span>
+                <span class="ws-stat-val">34</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">FIRE</span>
+                <span class="ws-stat-val">AUTO</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">AMMO</span>
+                <span class="ws-stat-val">30 / 90</span>
+              </div>
+            </div>
+            <div class="ws-power-track"><div class="ws-power-fill" style="width: 78%;"></div></div>
           </div>
 
           <!-- AWP Card -->
           <div class="ws-weapon-card" data-weapon-id="awp" data-slot="primary">
             <div class="ws-card-header">
-              <span class="ws-weapon-name">AWP</span>
+              <div class="ws-card-title-group">
+                <span class="ws-role-tag">Precision Sniper</span>
+                <span class="ws-weapon-name">AWP</span>
+              </div>
               <span class="ws-check-badge">
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </span>
             </div>
-            <div class="ws-icon-wrap">
-              <svg viewBox="0 0 100 32">
-                <path fill-rule="evenodd" d="M2,14 L6,10 L22,10 L30,14 L30,19 L26,20 L24,27 C24,28.5 25,29.5 27.5,29.5 L31.5,28.5 L32,19 L54,19 L54,14 L22,14 L18,17 L6,25 L2,24 Z M18,18 C18,16.5 19.5,15.5 21,15.5 C22.5,15.5 24,16.5 24,18 C24,19.5 22.5,20.5 21,20.5 C19.5,20.5 18,19.5 18,18 Z" />
-                <rect x="40" y="19" width="8" height="5" rx="0.5" />
-                <rect x="36" y="11" width="3" height="3" />
-                <rect x="47" y="11" width="3" height="3" />
-                <path d="M29,8 L33,10 L41,10 L41,7.5 L44,7.5 L44,10 L51,10 L56,7.5 L56,13.5 L51,11 L33,11 L29,13 Z" />
-                <rect x="54" y="14.5" width="36" height="2.2" />
-                <rect x="90" y="13.2" width="7" height="4.8" rx="0.4" />
-                <line x1="93" y1="13.2" x2="93" y2="18" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.3" />
-              </svg>
+            <div class="ws-silhouette-stage">
+              <div class="ws-icon-wrap">
+                <svg viewBox="0 0 180 58" aria-label="AWP Sniper Silhouette">
+                  <path fill-rule="evenodd" d="M4,24 L8,23 L29,23 L32,21 L39,21 L39,20 L31,19 L31,14.5 L39,15.5 L47,15.5 L47,12.5 L51,12.5 L51,15.5 L59,15.5 L69,13.5 L69,20.5 L59,18.5 L58,18.5 L58,21 L61,21 L61,22.5 L92,22.5 L92,23.2 L168,23.2 L169,22.2 L176,22.2 L176,26.2 L169,26.2 L168,25.2 L92,25.2 L92,27.5 L88,28 L116,28.5 L119,27.8 L121,28 L121,30.6 L119,30.8 L116,30 L88,30.5 L84,28.2 L61,28.8 L59,35 L49,35 L49,29 L48,34.5 L39,34.5 L37,37.5 L31,37 L28,33 L24,33 L21,35.5 L15,35.5 L14,34 L4,35 Z M24,26.5 C23,28 23.5,31.5 26,32.2 C29.5,33 33,31 33.5,28.5 C34,26.2 31,25.2 27.5,25.5 C25.8,25.6 24.6,25.8 24,26.5 Z M40,29 L40,33.2 L46.5,33.2 L46.5,29 L44.2,29 C44,30.6 43.2,31.8 42,32.2 C42.4,30.8 42.5,29.8 42.2,29 Z M43.5,18.5 L43.5,21 L46.5,21 L46.5,18.5 Z M54,18.5 L54,21 L57,21 L57,18.5 Z" />
+                </svg>
+              </div>
             </div>
-            <div class="ws-card-desc">Sniper Rifle • 5 / 30</div>
+            <div class="ws-stats-row">
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">DMG</span>
+                <span class="ws-stat-val">220</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">FIRE</span>
+                <span class="ws-stat-val">BOLT</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">AMMO</span>
+                <span class="ws-stat-val">5 / 30</span>
+              </div>
+            </div>
+            <div class="ws-power-track"><div class="ws-power-fill" style="width: 100%;"></div></div>
           </div>
 
           <!-- SHOTGUN Card -->
           <div class="ws-weapon-card" data-weapon-id="shotgun" data-slot="primary">
             <div class="ws-card-header">
-              <span class="ws-weapon-name">SHOTGUN</span>
+              <div class="ws-card-title-group">
+                <span class="ws-role-tag">Pump-Action</span>
+                <span class="ws-weapon-name">SHOTGUN</span>
+              </div>
               <span class="ws-check-badge">
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </span>
             </div>
-            <div class="ws-icon-wrap">
-              <svg viewBox="0 0 100 32">
-                <path d="M3,15 L7,11 L24,14 L32,16 L32,21 L28,26 L23,26 L21,21 L8,24 L3,24 Z" />
-                <path fill-rule="evenodd" d="M32,13 L48,13 L48,20.5 L32,20.5 Z M38,14.5 L44,14.5 L44,17 L38,17 Z" />
-                <path d="M33,20.5 C34,23.5 38.5,23.5 39.5,20.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-                <rect x="48" y="13.5" width="46" height="2.8" />
-                <polygon points="91,12.5 93,12.5 93,13.5 91,13.5" />
-                <rect x="48" y="16.5" width="40" height="2.4" />
-                <rect x="88" y="16" width="2.5" height="3.4" rx="0.5" />
-                <rect x="56" y="15.5" width="16" height="5.5" rx="1" />
-                <line x1="60" y1="16" x2="60" y2="21" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.2" />
-                <line x1="64" y1="16" x2="64" y2="21" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.2" />
-                <line x1="68" y1="16" x2="68" y2="21" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.2" />
-              </svg>
+            <div class="ws-silhouette-stage">
+              <div class="ws-icon-wrap">
+                <svg viewBox="0 0 180 58" aria-label="Shotgun Silhouette">
+                  <path fill-rule="evenodd" d="M4,22 L7,22 L38,21 L52,18 L94,18 L100,17 L166,17 L167,13.5 L172,13.5 L173,17 L176,17.5 L176,21.2 L138,21.2 L138,22.5 L168,22.5 L169,21.8 L175,21.8 L175,26 L169,26 L168,25.2 L138,25.2 L137,28.5 L133,29.5 L104,29.5 L100,28 L94,27 L69,27 L68,32.5 L57,32.5 L55,28 L52,32 L54,35 L52,38 L53,41 L46,42 L42,37 L44,31 C42,29 38,29 35,31 L6,42.5 L4,41.5 Z M59,27 L59,31.2 L66.5,31.2 L66.5,27 L64,27 C63.8,28.6 63,29.8 61.8,30.2 C62.2,28.8 62.2,27.8 62,27 Z M104,18.2 L104,19.4 L165,19.4 L165,18.2 Z" />
+                </svg>
+              </div>
             </div>
-            <div class="ws-card-desc">Pump Shotgun • 7 / 28</div>
+            <div class="ws-stats-row">
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">DMG</span>
+                <span class="ws-stat-val">18×8</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">FIRE</span>
+                <span class="ws-stat-val">PUMP</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">AMMO</span>
+                <span class="ws-stat-val">7 / 28</span>
+              </div>
+            </div>
+            <div class="ws-power-track"><div class="ws-power-fill" style="width: 84%;"></div></div>
           </div>
         </div>
       </div>
@@ -2184,80 +2514,113 @@
       <!-- Secondary Selection (Pistol, Deagle, Revolver) -->
       <div class="ws-section">
         <div class="ws-section-title">
-          <span>SECONDARY</span>
+          <span class="ws-slot-tag">SLOT 2</span>
+          <span>SECONDARY SIDEARM</span>
         </div>
         <div class="ws-grid" id="ws-secondary-grid">
           <!-- Pistol Card -->
           <div class="ws-weapon-card selected" data-weapon-id="pistol" data-slot="secondary">
             <div class="ws-card-header">
-              <span class="ws-weapon-name">PISTOL</span>
+              <div class="ws-card-title-group">
+                <span class="ws-role-tag">Tactical Sidearm</span>
+                <span class="ws-weapon-name">PISTOL</span>
+              </div>
               <span class="ws-check-badge">
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </span>
             </div>
-            <div class="ws-icon-wrap">
-              <svg viewBox="0 0 100 32">
-                <path fill-rule="evenodd" d="M30,11 L32,9 L34,11 L68,11 L70,9 L72,11 L74,11 L74,18 L30,18 Z M48,11.5 L56,11.5 L56,14.5 L48,14.5 Z" />
-                <line x1="33" y1="12" x2="33" y2="17" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1" />
-                <line x1="35.5" y1="12" x2="35.5" y2="17" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1" />
-                <line x1="38" y1="12" x2="38" y2="17" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1" />
-                <rect x="52" y="18" width="22" height="3" />
-                <path d="M45,18 L46,23 C48,24.5 53,24.5 54,18" fill="none" stroke="currentColor" stroke-width="1.3" />
-                <path d="M49,18 C49,20 50,21 51,21" fill="none" stroke="currentColor" stroke-width="1.1" />
-                <path d="M30,18 C33,18 35,19 36,21 L33,28 C33,29.5 35,30.5 38,30.5 L45,29.5 L47,21 L44,18 Z" />
-              </svg>
+            <div class="ws-silhouette-stage">
+              <div class="ws-icon-wrap">
+                <svg viewBox="0 0 96 64" aria-label="Pistol Silhouette">
+                  <path fill-rule="evenodd" d="M12,12 L15,12 L16,9.5 L19,9.5 L19.5,12 L77,12 L78,9.5 L81,10 L82,12 L84,12 L84,21.5 L82.5,23.5 L82.5,25.8 L60,25.8 L60,36.5 L40.5,36.5 L38,39.5 L39,42.5 L36.5,45.5 L37.5,48.5 L34,51.5 L30,54.5 L10,51 L8,48 L19,27 L12,24 L10,22 L12,19 Z M41,26 L41,34.8 L57.5,34.8 L57.5,26 L49,26 C49,29 51,31.5 53,33 L50.5,33.5 C48,31.5 46.5,29 46.5,26 Z" />
+                </svg>
+              </div>
             </div>
-            <div class="ws-card-desc">Semi-Auto • 15 / 60</div>
+            <div class="ws-stats-row">
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">DMG</span>
+                <span class="ws-stat-val">26</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">FIRE</span>
+                <span class="ws-stat-val">SEMI</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">AMMO</span>
+                <span class="ws-stat-val">15 / 60</span>
+              </div>
+            </div>
+            <div class="ws-power-track"><div class="ws-power-fill" style="width: 48%;"></div></div>
           </div>
 
           <!-- Deagle Card -->
           <div class="ws-weapon-card" data-weapon-id="deagle" data-slot="secondary">
             <div class="ws-card-header">
-              <span class="ws-weapon-name">DESERT EAGLE</span>
+              <div class="ws-card-title-group">
+                <span class="ws-role-tag">Heavy Handgun</span>
+                <span class="ws-weapon-name">DESERT EAGLE</span>
+              </div>
               <span class="ws-check-badge">
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </span>
             </div>
-            <div class="ws-icon-wrap">
-              <svg viewBox="0 0 100 32">
-                <path d="M48,8 L76,8 L77,6 L80,6 L81,8 L81,17 L48,17 Z" />
-                <line x1="56" y1="8" x2="56" y2="10.5" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.4" />
-                <line x1="62" y1="8" x2="62" y2="10.5" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.4" />
-                <line x1="68" y1="8" x2="68" y2="10.5" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.4" />
-                <rect x="81" y="8" width="2" height="9" />
-                <path fill-rule="evenodd" d="M26,9 L28,7 L30,9 L48,9 L48,17 L26,17 Z M37,9.5 L46,9.5 L46,14.5 L37,14.5 Z" />
-                <rect x="42" y="17" width="37" height="3.5" />
-                <path d="M42,17 L43,23.5 L52,23.5 L53,17" fill="none" stroke="currentColor" stroke-width="1.4" />
-                <path d="M47,17 C47,19.5 48,21.5 49.5,21.5" fill="none" stroke="currentColor" stroke-width="1.2" />
-                <path d="M26,17 C28,17 31,18 32,20 L28,28 C28,30 31,30.5 35,30.5 L43,29.5 L45,20 L42,17 Z" />
-              </svg>
+            <div class="ws-silhouette-stage">
+              <div class="ws-icon-wrap">
+                <svg viewBox="0 0 116 64" aria-label="Desert Eagle Silhouette">
+                  <path fill-rule="evenodd" d="M18,12.5 L21.5,10 L23,12.5 L38,12.5 L39,11.5 L98,11.5 L100,9.5 L103.5,11.5 L104.5,12.5 L101,23 L59,23 L56.5,33.5 L41,33.5 L43,49 L40,53 L18,53 L20,49 L21.5,29 C18,26 14,24 8,23.5 L8,21 L14,19.5 L12,15 L17,14.5 Z M43,23.5 L43,31.8 L54,31.8 L54,23.5 L48.5,23.5 C48.5,26.2 47.5,28.5 46,30 L48,30.5 C49.8,28.8 50.8,26.2 50.8,23.5 Z" />
+                </svg>
+              </div>
             </div>
-            <div class="ws-card-desc">Heavy Pistol • 7 / 35</div>
+            <div class="ws-stats-row">
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">DMG</span>
+                <span class="ws-stat-val">54</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">FIRE</span>
+                <span class="ws-stat-val">HEAVY</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">AMMO</span>
+                <span class="ws-stat-val">7 / 35</span>
+              </div>
+            </div>
+            <div class="ws-power-track"><div class="ws-power-fill" style="width: 72%;"></div></div>
           </div>
 
           <!-- Revolver Card -->
           <div class="ws-weapon-card" data-weapon-id="revolver" data-slot="secondary">
             <div class="ws-card-header">
-              <span class="ws-weapon-name">REVOLVER</span>
+              <div class="ws-card-title-group">
+                <span class="ws-role-tag">Magnum Sidearm</span>
+                <span class="ws-weapon-name">REVOLVER</span>
+              </div>
               <span class="ws-check-badge">
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </span>
             </div>
-            <div class="ws-icon-wrap">
-              <svg viewBox="0 0 100 32">
-                <path fill-rule="evenodd" d="M50,9 L80,9 L81,6.5 L84,6.5 L84,17 L50,17 Z M58,10.5 L63,10.5 L63,12.5 L58,12.5 Z M66,10.5 L71,10.5 L71,12.5 L66,12.5 Z M74,10.5 L79,10.5 L79,12.5 L74,12.5 Z" />
-                <rect x="52" y="14" width="31" height="3" />
-                <path d="M34,10 L32,6 L35,8 L36,10 L50,10 L50,13 L34,13 Z" />
-                <rect x="37" y="11" width="13" height="9.5" rx="1.5" />
-                <line x1="41" y1="12" x2="41" y2="19.5" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.2" />
-                <line x1="45" y1="12" x2="45" y2="19.5" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.2" />
-                <line x1="49" y1="12" x2="49" y2="19.5" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.2" />
-                <path d="M37,19.5 C37,23.5 43,23.5 44,19.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-                <path d="M40,19.5 C40,21 41,22 42,22" fill="none" stroke="currentColor" stroke-width="1.1" />
-                <path d="M33,13 C35,15 36,18 36,20 L32,26 C31,28.5 32,30.5 36,30.5 C39,30.5 42,29 42,27 L43,20 L37,18 Z" />
-              </svg>
+            <div class="ws-silhouette-stage">
+              <div class="ws-icon-wrap">
+                <svg viewBox="0 0 116 64" aria-label="Revolver Silhouette">
+                  <path fill-rule="evenodd" d="M25,13.5 L26.5,11.5 L29,11.5 L30,13.5 L101,13.5 L103,11.2 L106.5,12.5 L107.5,14 L107.5,22.5 L105.5,23.2 L48,23.2 L47,27.5 L41,27.5 L40.5,33.5 C38,36.5 31,36.5 28,33 L27,29 L24.5,31 L26,37 L24,41.5 L26.5,45.5 L24,49.5 L25.5,53.5 C20,55.5 11,55 9,52 L11.5,35 L16,28 L23,23.5 L21.5,18.5 L17,16.5 L17.5,14.5 L23,16 Z M29.5,27.5 C29.5,31.5 31.5,34 34.5,34 C37.5,34 39.2,31.5 39.2,27.5 L35.5,27.5 C35.5,29.8 34.8,31.5 33.5,32.5 L35.2,32.8 C36.5,31.5 37.2,29.6 37.2,27.5 Z M43.8,15.5 L43.8,23.5 L45.2,23.5 L45.2,15.5 Z" />
+                </svg>
+              </div>
             </div>
-            <div class="ws-card-desc">Magnum • 6 / 24</div>
+            <div class="ws-stats-row">
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">DMG</span>
+                <span class="ws-stat-val">64</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">FIRE</span>
+                <span class="ws-stat-val">MAGNUM</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-stat-label">AMMO</span>
+                <span class="ws-stat-val">6 / 24</span>
+              </div>
+            </div>
+            <div class="ws-power-track"><div class="ws-power-fill" style="width: 82%;"></div></div>
           </div>
         </div>
       </div>
@@ -2266,22 +2629,11 @@
       <div class="ws-knife-banner">
         <span class="ws-knife-badge">SLOT 3</span>
         <div class="ws-knife-icon">
-          <svg viewBox="0 0 100 32">
-            <rect x="8" y="13" width="4" height="6" rx="1" />
-            <path d="M12,12.5 L36,13.5 L36,18.5 L12,19.5 Z" />
-            <line x1="18" y1="13" x2="18" y2="19" stroke="rgba(14, 15, 17, 0.9)" stroke-width="1.2" />
-            <line x1="24" y1="13" x2="24" y2="19" stroke="rgba(14, 15, 17, 0.9)" stroke-width="1.2" />
-            <line x1="30" y1="13" x2="30" y2="19" stroke="rgba(14, 15, 17, 0.9)" stroke-width="1.2" />
-            <rect x="36" y="9" width="4" height="14" rx="0.8" />
-            <path d="M40,11 L74,11 L88,16 L74,21 L40,21 Z" />
-            <line x1="44" y1="16" x2="72" y2="16" stroke="rgba(14, 15, 17, 0.95)" stroke-width="1.2" />
-            <line x1="46" y1="11" x2="48" y2="9.5" stroke="currentColor" stroke-width="1" />
-            <line x1="52" y1="11" x2="54" y2="9.5" stroke="currentColor" stroke-width="1" />
-            <line x1="58" y1="11" x2="60" y2="9.5" stroke="currentColor" stroke-width="1" />
-            <line x1="64" y1="11" x2="66" y2="9.5" stroke="currentColor" stroke-width="1" />
+          <svg viewBox="0 0 100 32" aria-label="Combat Knife">
+            <path fill-rule="evenodd" d="M8,13 L12,13 L12,12.5 L36,13.5 L36,9 L40,9 L40,11 L74,11 L88,16 L74,21 L40,21 L40,23 L36,23 L36,18.5 L12,19.5 L12,19 L8,19 Z M44,15.4 L44,16.6 L72,16.6 L72,15.4 Z" />
           </svg>
         </div>
-        <span class="ws-knife-text"><strong>COMBAT KNIFE</strong> — Default Melee</span>
+        <span class="ws-knife-text"><strong>COMBAT KNIFE</strong> — Default Melee • 55 DMG / 110 Backstab</span>
       </div>
 
       <!-- Action Footer -->
@@ -2290,9 +2642,12 @@
           <div class="ws-status-dot" id="ws-status-dot"></div>
           <span id="ws-status-text">Ready to deploy</span>
         </div>
-        <button class="btn btn-primary btn-deploy-loadout" id="btn-lock-loadout">
-          DEPLOY
-        </button>
+        <div class="ws-footer-actions">
+          <span class="ws-deploy-hint"><kbd>ENTER</kbd> Deploy</span>
+          <button class="btn btn-primary btn-deploy-loadout" id="btn-lock-loadout">
+            DEPLOY
+          </button>
+        </div>
       </div>
     </div>
   </div>

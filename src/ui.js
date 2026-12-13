@@ -11,73 +11,32 @@ import { settingsManager } from './settings.js';
  * Vector paths with clean proportions facing right towards victim.
  */
 export const WEAPON_SILHOUETTES = {
-  ak47: `<svg viewBox="0 0 76 22" fill="currentColor" class="kill-weapon-svg" aria-label="AK-47">
-    <path d="M2 13 L12 10.5 L20 10.5 L21 12 L19 17.5 L16 17.5 L14 14 L5 15 Z"/>
-    <path d="M20 10.5 L40 10.5 L40 14.5 L21 14.5 Z"/>
-    <path d="M22 14.5 L20.5 20.5 L23.5 21 L25.5 14.5 Z"/>
-    <path d="M26 15 C26 17 28.5 17 29 15 Z"/>
-    <path d="M30 14.5 C31.5 17.5 34 20 37.5 21 L39.5 20 C36.5 17.5 34.5 15.5 34 14.5 Z"/>
-    <path d="M40 9.8 L56 9.8 L56 13.8 L40 13.8 Z"/>
-    <path d="M56 11.2 L71 11.2 L71 12.6 L56 12.6 Z"/>
-    <path d="M68 7.5 L70 7.5 L70 11.2 L68 11.2 Z"/>
-    <path d="M71 10.5 L73 10.5 L73 13 L71 13 Z"/>
+  ak47: `<svg viewBox="0 0 180 58" fill="currentColor" class="kill-weapon-svg" aria-label="AK-47">
+    <path fill-rule="evenodd" d="M4,20 L42,17.5 L44,14.5 L81,14.5 L83,12.5 L92,12.5 L93,14.5 L125,14.5 L127,17 L136,17 L138,15.5 L140,15.5 L140,18 L154,18 L157,10.5 L161,10.5 L161,18 L163,18 L164,17 L176,17 L176,22.2 L164,22.2 L163,21.2 L161,21.2 L161,23.2 L126,23.2 L126,22 L159,22 L159,21 L126,21 L126,24 L117,25.5 L94,25 L88,24 L74,24 C77,33 82,42 89,49 L77,53 C71,44 66,34 64,24 L62,24 L62,26.5 L60,29 L51,29 L50,24 L45,38 L38,37.5 L42,24 L37,24 L7,32.5 L4,31 Z M52,24.5 L52,27.8 L59.5,27.8 L59.5,24.5 L57,24.5 C56.8,26 56,27 55,27.3 C55.4,26 55.5,25 55.2,24.5 Z M170,18.4 L170,20.8 L173.8,20.8 L173.8,18.4 Z" />
   </svg>`,
 
-  awp: `<svg viewBox="0 0 76 22" fill="currentColor" class="kill-weapon-svg" aria-label="AWP">
-    <path d="M2 12.5 L6 10 L19 10 L22 12 L22 15 L17 17 L11 17 L8 14.5 L2 14 Z"/>
-    <path d="M24 4.5 L45 4.5 L47 3.5 L48 3.5 L48 7 L47 7 L45 6 L24 6 L22 7 L21 7 L21 3.5 L22 3.5 Z"/>
-    <rect x="27" y="6" width="3" height="4"/>
-    <rect x="39" y="6" width="3" height="4"/>
-    <path d="M22 10 L44 10 L44 14.5 L22 14.5 Z"/>
-    <path d="M31 14.5 L31 18 L36 18 L36 14.5 Z"/>
-    <path d="M44 10.5 L56 10.5 L56 14 L44 14 Z"/>
-    <path d="M56 11.3 L70 11.3 L70 12.7 L56 12.7 Z"/>
-    <path d="M70 9.8 L75 9.8 L75 14.2 L70 14.2 Z"/>
+  awp: `<svg viewBox="0 0 180 58" fill="currentColor" class="kill-weapon-svg" aria-label="AWP">
+    <path fill-rule="evenodd" d="M4,24 L8,23 L29,23 L32,21 L39,21 L39,20 L31,19 L31,14.5 L39,15.5 L47,15.5 L47,12.5 L51,12.5 L51,15.5 L59,15.5 L69,13.5 L69,20.5 L59,18.5 L58,18.5 L58,21 L61,21 L61,22.5 L92,22.5 L92,23.2 L168,23.2 L169,22.2 L176,22.2 L176,26.2 L169,26.2 L168,25.2 L92,25.2 L92,27.5 L88,28 L116,28.5 L119,27.8 L121,28 L121,30.6 L119,30.8 L116,30 L88,30.5 L84,28.2 L61,28.8 L59,35 L49,35 L49,29 L48,34.5 L39,34.5 L37,37.5 L31,37 L28,33 L24,33 L21,35.5 L15,35.5 L14,34 L4,35 Z M24,26.5 C23,28 23.5,31.5 26,32.2 C29.5,33 33,31 33.5,28.5 C34,26.2 31,25.2 27.5,25.5 C25.8,25.6 24.6,25.8 24,26.5 Z M40,29 L40,33.2 L46.5,33.2 L46.5,29 L44.2,29 C44,30.6 43.2,31.8 42,32.2 C42.4,30.8 42.5,29.8 42.2,29 Z M43.5,18.5 L43.5,21 L46.5,21 L46.5,18.5 Z M54,18.5 L54,21 L57,21 L57,18.5 Z" />
   </svg>`,
 
-  shotgun: `<svg viewBox="0 0 76 22" fill="currentColor" class="kill-weapon-svg" aria-label="Shotgun">
-    <path d="M2 13.5 L12 11 L22 11 L22 14.5 L18 18 L14 18 L11 15 L4 15.5 Z"/>
-    <path d="M22 10 L38 10 L38 15 L22 15 Z"/>
-    <path d="M23 15 C23 17.5 26.5 17.5 27 15 Z"/>
-    <path d="M38 10.5 L72 10.5 L72 12.3 L38 12.3 Z"/>
-    <path d="M38 12.5 L67 12.5 L67 14.2 L38 14.2 Z"/>
-    <rect x="44" y="12.2" width="12" height="4" rx="1"/>
-    <rect x="70" y="9.5" width="2" height="1.2"/>
+  shotgun: `<svg viewBox="0 0 180 58" fill="currentColor" class="kill-weapon-svg" aria-label="Shotgun">
+    <path fill-rule="evenodd" d="M4,22 L7,22 L38,21 L52,18 L94,18 L100,17 L166,17 L167,13.5 L172,13.5 L173,17 L176,17.5 L176,21.2 L138,21.2 L138,22.5 L168,22.5 L169,21.8 L175,21.8 L175,26 L169,26 L168,25.2 L138,25.2 L137,28.5 L133,29.5 L104,29.5 L100,28 L94,27 L69,27 L68,32.5 L57,32.5 L55,28 L52,32 L54,35 L52,38 L53,41 L46,42 L42,37 L44,31 C42,29 38,29 35,31 L6,42.5 L4,41.5 Z M59,27 L59,31.2 L66.5,31.2 L66.5,27 L64,27 C63.8,28.6 63,29.8 61.8,30.2 C62.2,28.8 62.2,27.8 62,27 Z M104,18.2 L104,19.4 L165,19.4 L165,18.2 Z" />
   </svg>`,
 
-  pistol: `<svg viewBox="0 0 54 22" fill="currentColor" class="kill-weapon-svg" aria-label="Pistol">
-    <path d="M8 7 L46 7 L46 12 L8 12 Z"/>
-    <rect x="9" y="5.2" width="2.5" height="2"/>
-    <rect x="43" y="5.5" width="2" height="1.8"/>
-    <path d="M8 12 L6 13.5 L11 20 L18 20.5 L20 12 Z"/>
-    <path d="M20 12 L20 16.5 C20 17 24 17 25 14 L25 12 Z"/>
-    <path d="M22 13 Q21 14.5 23 15" stroke="currentColor" stroke-width="1.2" fill="none"/>
+  pistol: `<svg viewBox="0 0 96 64" fill="currentColor" class="kill-weapon-svg" aria-label="Pistol">
+    <path fill-rule="evenodd" d="M12,12 L15,12 L16,9.5 L19,9.5 L19.5,12 L77,12 L78,9.5 L81,10 L82,12 L84,12 L84,21.5 L82.5,23.5 L82.5,25.8 L60,25.8 L60,36.5 L40.5,36.5 L38,39.5 L39,42.5 L36.5,45.5 L37.5,48.5 L34,51.5 L30,54.5 L10,51 L8,48 L19,27 L12,24 L10,22 L12,19 Z M41,26 L41,34.8 L57.5,34.8 L57.5,26 L49,26 C49,29 51,31.5 53,33 L50.5,33.5 C48,31.5 46.5,29 46.5,26 Z" />
   </svg>`,
 
-  deagle: `<svg viewBox="0 0 60 22" fill="currentColor" class="kill-weapon-svg" aria-label="Desert Eagle">
-    <path d="M8 6 L26 6 L28 7.5 L52 7.5 L52 13 L8 13 Z"/>
-    <rect x="9" y="4" width="3" height="2.2"/>
-    <rect x="49" y="5.5" width="2.5" height="2.2"/>
-    <path d="M6 7.5 L8 7.5 L8 10 L5 10 Z"/>
-    <path d="M8 13 L7 15 L11 21 L19 21.5 L21 13 Z"/>
-    <path d="M21 13 L21 17 C21 18.2 27 18.2 28 14.5 L28 13 Z"/>
-    <path d="M30 13 L52 13 L47 15 L30 15 Z"/>
+  deagle: `<svg viewBox="0 0 116 64" fill="currentColor" class="kill-weapon-svg" aria-label="Desert Eagle">
+    <path fill-rule="evenodd" d="M18,12.5 L21.5,10 L23,12.5 L38,12.5 L39,11.5 L98,11.5 L100,9.5 L103.5,11.5 L104.5,12.5 L101,23 L59,23 L56.5,33.5 L41,33.5 L43,49 L40,53 L18,53 L20,49 L21.5,29 C18,26 14,24 8,23.5 L8,21 L14,19.5 L12,15 L17,14.5 Z M43,23.5 L43,31.8 L54,31.8 L54,23.5 L48.5,23.5 C48.5,26.2 47.5,28.5 46,30 L48,30.5 C49.8,28.8 50.8,26.2 50.8,23.5 Z" />
   </svg>`,
 
-  revolver: `<svg viewBox="0 0 60 22" fill="currentColor" class="kill-weapon-svg" aria-label="Revolver">
-    <rect x="23" y="8" width="10" height="7.5" rx="1.5"/>
-    <path d="M33 8 L54 8 L54 13.5 L33 13.5 Z"/>
-    <rect x="51" y="6" width="2.5" height="2.2"/>
-    <path d="M17 9 L23 9 L23 15 L18 15 Z"/>
-    <path d="M15 7 L18 7 L18 9 L15 9 Z"/>
-    <path d="M18 15 C16 16.5 13 18 13 21 C14 21.8 18 21.8 20 20 C21 18.5 21.5 16.5 21.5 15 Z"/>
-    <path d="M23 15 C23 18.5 28.5 18.5 29 15 Z"/>
+  revolver: `<svg viewBox="0 0 116 64" fill="currentColor" class="kill-weapon-svg" aria-label="Revolver">
+    <path fill-rule="evenodd" d="M25,13.5 L26.5,11.5 L29,11.5 L30,13.5 L101,13.5 L103,11.2 L106.5,12.5 L107.5,14 L107.5,22.5 L105.5,23.2 L48,23.2 L47,27.5 L41,27.5 L40.5,33.5 C38,36.5 31,36.5 28,33 L27,29 L24.5,31 L26,37 L24,41.5 L26.5,45.5 L24,49.5 L25.5,53.5 C20,55.5 11,55 9,52 L11.5,35 L16,28 L23,23.5 L21.5,18.5 L17,16.5 L17.5,14.5 L23,16 Z M29.5,27.5 C29.5,31.5 31.5,34 34.5,34 C37.5,34 39.2,31.5 39.2,27.5 L35.5,27.5 C35.5,29.8 34.8,31.5 33.5,32.5 L35.2,32.8 C36.5,31.5 37.2,29.6 37.2,27.5 Z M43.8,15.5 L43.8,23.5 L45.2,23.5 L45.2,15.5 Z" />
   </svg>`,
 
-  knife: `<svg viewBox="0 0 60 20" fill="currentColor" class="kill-weapon-svg" aria-label="Tactical Knife">
-    <path d="M4 10 C4 8.5 7 8 10 8 L24 8 L24 14 L10 14 C7 14 4 12.5 4 10 Z"/>
-    <rect x="24" y="6" width="3" height="10" rx="0.5"/>
-    <path d="M27 8.5 L46 8.5 C49 9.5 53 11 56 12 C51 13.5 45 14.5 38 14.5 L27 14 Z"/>
+  knife: `<svg viewBox="0 0 100 32" fill="currentColor" class="kill-weapon-svg" aria-label="Tactical Knife">
+    <path fill-rule="evenodd" d="M8,13 L12,13 L12,12.5 L36,13.5 L36,9 L40,9 L40,11 L74,11 L88,16 L74,21 L40,21 L40,23 L36,23 L36,18.5 L12,19.5 L12,19 L8,19 Z M44,15.4 L44,16.6 L72,16.6 L72,15.4 Z" />
   </svg>`
 };
 
@@ -174,6 +133,8 @@ export class UIController {
     this.btnLockLoadout = document.getElementById('btn-lock-loadout');
     this.wsStatusText = document.getElementById('ws-status-text');
     this.wsStatusDot = document.getElementById('ws-status-dot');
+    this.wsSummaryPrimary = document.getElementById('ws-summary-primary');
+    this.wsSummarySecondary = document.getElementById('ws-summary-secondary');
     this.primaryCards = document.querySelectorAll('.ws-weapon-card[data-slot="primary"]');
     this.secondaryCards = document.querySelectorAll('.ws-weapon-card[data-slot="secondary"]');
     this.selectedPrimary = 'ak47';
@@ -1665,6 +1626,19 @@ export class UIController {
   // =========================================================================
   // PRE-ROUND WEAPON SELECTION & RACK SYNC
   // =========================================================================
+  syncLoadoutSummary() {
+    if (this.wsSummaryPrimary) {
+      const card = document.querySelector(`.ws-weapon-card[data-weapon-id="${this.selectedPrimary}"]`);
+      const nameEl = card ? card.querySelector('.ws-weapon-name') : null;
+      this.wsSummaryPrimary.textContent = nameEl ? nameEl.textContent : this.selectedPrimary.toUpperCase();
+    }
+    if (this.wsSummarySecondary) {
+      const card = document.querySelector(`.ws-weapon-card[data-weapon-id="${this.selectedSecondary}"]`);
+      const nameEl = card ? card.querySelector('.ws-weapon-name') : null;
+      this.wsSummarySecondary.textContent = nameEl ? nameEl.textContent : this.selectedSecondary.toUpperCase();
+    }
+  }
+
   setupWeaponSelectListeners() {
     // Primary Weapon Card Click
     if (this.primaryCards) {
@@ -1674,6 +1648,7 @@ export class UIController {
           this.primaryCards.forEach((c) => c.classList.remove('selected'));
           card.classList.add('selected');
           this.selectedPrimary = card.getAttribute('data-weapon-id') || 'ak47';
+          this.syncLoadoutSummary();
         });
       });
     }
@@ -1686,6 +1661,7 @@ export class UIController {
           this.secondaryCards.forEach((c) => c.classList.remove('selected'));
           card.classList.add('selected');
           this.selectedSecondary = card.getAttribute('data-weapon-id') || 'pistol';
+          this.syncLoadoutSummary();
         });
       });
     }
@@ -1698,6 +1674,21 @@ export class UIController {
         }
       });
     }
+
+    // Enter key shortcut to deploy when weapon select is open
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !this.isWeaponSelectOpen()) return;
+        if (this.btnLockLoadout && this.btnLockLoadout.disabled) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        e.preventDefault();
+        if (this.btnLockLoadout) {
+          this.btnLockLoadout.click();
+        }
+      });
+    }
+
+    this.syncLoadoutSummary();
   }
 
   showWeaponSelect(visible, isP2P = false) {
@@ -1707,6 +1698,7 @@ export class UIController {
     if (visible) {
       this.showScoreboard(false);
       this.setLockInButtonState(false, 'DEPLOY');
+      this.syncLoadoutSummary();
       if (isP2P) {
         this.setLoadoutStatus('SELECT LOADOUT', 'normal');
       } else {
