@@ -151,6 +151,21 @@ export class UIController {
     this.btnPauseOptions = document.getElementById('btn-pause-options');
     this.btnOptionsClose = document.getElementById('btn-options-close');
     this.btnOptionsReset = document.getElementById('btn-options-reset');
+    this.optionsTabButtons = document.querySelectorAll('.options-tab-btn[data-options-tab]');
+    this.optionsTabPanels = document.querySelectorAll('.options-tab-panel[data-options-panel]');
+    this.activeOptionsTab = 'aim';
+    this.mainBotSpecEl = document.getElementById('main-bot-spec');
+    this.mainOptionsSummaryEl = document.getElementById('main-options-summary');
+
+    // Pause & Game Over Context Elements
+    this.pauseModePillEl = document.getElementById('pause-mode-pill');
+    this.pauseScoreLocalEl = document.getElementById('pause-score-local');
+    this.pauseScoreRemoteEl = document.getElementById('pause-score-remote');
+    this.gameOverEyebrowEl = document.getElementById('game-over-eyebrow');
+    this.gameOverScoreLocalEl = document.getElementById('gameover-score-local');
+    this.gameOverScoreRemoteEl = document.getElementById('gameover-score-remote');
+    this.gameOverLabelLocalEl = document.getElementById('go-label-local');
+    this.gameOverLabelRemoteEl = document.getElementById('go-label-remote');
 
     this.sliderSensitivity = document.getElementById('slider-sensitivity');
     this.numSensitivity = document.getElementById('num-sensitivity');
@@ -281,7 +296,39 @@ export class UIController {
 
   showPauseMenu(visible) {
     if (this.pauseMenu) this.pauseMenu.style.display = visible ? 'flex' : 'none';
-    if (visible) this.showScoreboard(false);
+    if (visible) {
+      this.showScoreboard(false);
+      this.syncPauseContext();
+    }
+  }
+
+  syncPauseContext() {
+    if (this.pauseModePillEl) {
+      const mode = (this.scoreboardState && this.scoreboardState.mode) || 'BOT DUEL';
+      this.pauseModePillEl.textContent = this.scoreboardState && this.scoreboardState.roomCode
+        ? `${mode} • ${this.scoreboardState.roomCode}`
+        : mode;
+    }
+    if (this.pauseScoreLocalEl) {
+      this.pauseScoreLocalEl.textContent = this.playerScore;
+    }
+    if (this.pauseScoreRemoteEl) {
+      this.pauseScoreRemoteEl.textContent = this.enemyScore;
+    }
+  }
+
+  setOptionsTab(tabName = 'aim') {
+    if (!this.optionsTabButtons || !this.optionsTabPanels) return;
+    this.activeOptionsTab = tabName;
+    this.optionsTabButtons.forEach((btn) => {
+      const isMatch = btn.getAttribute('data-options-tab') === tabName;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+    });
+    this.optionsTabPanels.forEach((panel) => {
+      const isMatch = panel.getAttribute('data-options-panel') === tabName;
+      panel.classList.toggle('active', isMatch);
+    });
   }
 
   showOptionsModal(visible, returnTo = 'main') {
@@ -296,6 +343,7 @@ export class UIController {
         this.showPauseMenu(false);
       }
       this.optionsModal.style.display = 'flex';
+      this.setOptionsTab(this.activeOptionsTab || 'aim');
       this.syncOptionsUI(settingsManager.get());
     } else {
       const wasOpen = (this.optionsModal.style.display === 'flex');
@@ -343,52 +391,10 @@ export class UIController {
   ensureBotDifficultyUI() {
     if (typeof document === 'undefined') return;
 
-    if (!document.getElementById('bot-difficulty-dynamic-styles') && document.head) {
-      const style = document.createElement('style');
-      style.id = 'bot-difficulty-dynamic-styles';
-      style.textContent = `
-        #options-modal .options-card,
-        #main-menu .menu-card {
-          max-height: calc(100vh - 36px);
-          overflow-y: auto;
-        }
-        .bot-difficulty-bar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          background: rgba(255, 255, 255, 0.025);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 10px;
-          padding: 8px 12px;
-        }
-        .bot-difficulty-label {
-          font-family: var(--font-display);
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 1px;
-          text-transform: uppercase;
-          color: var(--text-secondary);
-          white-space: nowrap;
-        }
-        .bot-difficulty-pills {
-          display: flex;
-          gap: 6px;
-          flex: 1;
-          max-width: 260px;
-        }
-        .bot-difficulty-pills .btn-preset {
-          padding: 6px 10px;
-          font-size: 11px;
-        }
-      `;
-      document.head.appendChild(style);
-    }
-
-    // 1. Options Modal setting group
+    // 1. Options Modal setting group (inside Video & AI tab if present)
     if (this.optionsModal && !document.getElementById('bot-difficulty-setting-group')) {
-      const optionsBody = this.optionsModal.querySelector('.options-body');
-      if (optionsBody) {
+      const optionsHost = document.getElementById('options-panel-video') || this.optionsModal.querySelector('.options-body');
+      if (optionsHost) {
         const group = document.createElement('div');
         group.className = 'setting-group';
         group.id = 'bot-difficulty-setting-group';
@@ -406,11 +412,11 @@ export class UIController {
             <button type="button" class="btn-preset" data-difficulty="hard" id="preset-bot-hard">Hard</button>
           </div>
         `;
-        optionsBody.appendChild(group);
+        optionsHost.appendChild(group);
       }
     }
 
-    // 2. Main Menu compact difficulty selector right under Play vs Bot
+    // 2. Main Menu compact difficulty selector fallback if missing from markup
     if (this.mainMenu && !document.getElementById('main-bot-difficulty')) {
       const btnPlayBot = document.getElementById('btn-play-bot');
       if (btnPlayBot && btnPlayBot.parentElement) {
@@ -418,7 +424,10 @@ export class UIController {
         bar.className = 'bot-difficulty-bar';
         bar.id = 'main-bot-difficulty';
         bar.innerHTML = `
-          <span class="bot-difficulty-label">Bot Difficulty</span>
+          <div class="bot-difficulty-meta">
+            <span class="bot-difficulty-label">AI Difficulty</span>
+            <span class="bot-difficulty-spec" id="main-bot-spec">240ms • 75% ACC</span>
+          </div>
           <div class="bot-difficulty-pills">
             <button type="button" class="btn-preset" data-difficulty="easy">Easy</button>
             <button type="button" class="btn-preset active" data-difficulty="medium">Medium</button>
@@ -432,6 +441,7 @@ export class UIController {
     this.difficultyButtons = document.querySelectorAll('.btn-preset[data-difficulty]');
     this.valBotDifficulty = document.getElementById('val-bot-difficulty');
     this.descBotDifficulty = document.getElementById('desc-bot-difficulty');
+    this.mainBotSpecEl = document.getElementById('main-bot-spec');
   }
 
   ensureCrosshairSettingsUI() {
@@ -441,22 +451,71 @@ export class UIController {
       const style = document.createElement('style');
       style.id = 'crosshair-settings-dynamic-styles';
       style.textContent = `
-        .crosshair-header-right {
+        .crosshair-preview-stage {
           display: flex;
           align-items: center;
-          gap: 10px;
-          flex-shrink: 0;
+          justify-content: space-between;
+          gap: 14px;
+          padding: 12px 14px;
+          border-radius: 10px;
+          background: rgba(7, 8, 11, 0.65);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .crosshair-preview-info {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          flex: 1;
+          min-width: 0;
+        }
+        .crosshair-bg-pills {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .crosshair-bg-btn {
+          padding: 4px 10px;
+          border-radius: 6px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          background: rgba(255, 255, 255, 0.04);
+          color: var(--text-secondary);
+          font-family: var(--font-display);
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.8px;
+          text-transform: uppercase;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .crosshair-bg-btn:hover {
+          color: var(--text-primary);
+          border-color: rgba(255, 255, 255, 0.25);
+        }
+        .crosshair-bg-btn.active {
+          background: rgba(226, 180, 114, 0.16);
+          border-color: rgba(226, 180, 114, 0.55);
+          color: var(--accent-sand);
         }
         .crosshair-preview-box {
           position: relative;
-          width: 84px;
-          height: 84px;
-          border-radius: 8px;
-          background: radial-gradient(circle at center, rgba(34, 38, 46, 0.92), rgba(9, 10, 14, 0.98));
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.65);
+          width: 112px;
+          height: 86px;
+          border-radius: 9px;
+          background: radial-gradient(circle at center, rgba(34, 38, 46, 0.94), rgba(9, 10, 14, 0.98));
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.65);
           overflow: hidden;
           flex-shrink: 0;
+          transition: background 0.2s ease;
+        }
+        .crosshair-preview-box[data-bg="desert"] {
+          background: linear-gradient(180deg, #a88f68 0%, #d2b484 55%, #b5925d 100%);
+          box-shadow: inset 0 0 16px rgba(60, 40, 15, 0.35);
+        }
+        .crosshair-preview-box[data-bg="sky"] {
+          background: linear-gradient(180deg, #628db8 0%, #99b8d4 65%, #c5b699 100%);
+          box-shadow: inset 0 0 16px rgba(15, 30, 50, 0.25);
         }
         .crosshair-preview-line {
           position: absolute;
@@ -467,8 +526,7 @@ export class UIController {
           display: flex;
           flex-direction: column;
           gap: 10px;
-          padding-top: 4px;
-          border-top: 1px solid rgba(255, 255, 255, 0.06);
+          padding-top: 6px;
         }
         .crosshair-subrow {
           display: flex;
@@ -482,10 +540,12 @@ export class UIController {
           gap: 8px;
         }
         .crosshair-subrow-label {
-          font-size: 12px;
-          font-weight: 600;
+          font-family: var(--font-display);
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
           color: var(--text-secondary);
-          letter-spacing: 0.3px;
         }
         .crosshair-val-badge {
           font-family: var(--font-mono);
@@ -496,7 +556,7 @@ export class UIController {
           border: 1px solid rgba(226, 180, 114, 0.22);
           border-radius: 5px;
           padding: 2px 7px;
-          min-width: 48px;
+          min-width: 52px;
           text-align: center;
         }
         .crosshair-color-row {
@@ -513,22 +573,22 @@ export class UIController {
           flex-wrap: wrap;
         }
         .crosshair-swatch {
-          width: 22px;
-          height: 22px;
+          width: 24px;
+          height: 24px;
           border-radius: 6px;
-          border: 2px solid rgba(255, 255, 255, 0.2);
+          border: 2px solid rgba(255, 255, 255, 0.22);
           cursor: pointer;
           padding: 0;
           transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
         }
         .crosshair-swatch:hover {
           transform: scale(1.1);
-          border-color: rgba(255, 255, 255, 0.7);
+          border-color: rgba(255, 255, 255, 0.75);
         }
         .crosshair-swatch.active {
           border-color: #ffffff;
           transform: scale(1.12);
-          box-shadow: 0 0 10px rgba(255, 255, 255, 0.4);
+          box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
         }
         .crosshair-custom-color {
           display: flex;
@@ -536,7 +596,7 @@ export class UIController {
           gap: 6px;
         }
         .crosshair-color-input {
-          width: 30px;
+          width: 32px;
           height: 24px;
           padding: 1px;
           border: 1px solid var(--border-medium);
@@ -549,8 +609,8 @@ export class UIController {
     }
 
     if (this.optionsModal && !document.getElementById('crosshair-setting-group')) {
-      const optionsBody = this.optionsModal.querySelector('.options-body');
-      if (optionsBody) {
+      const optionsHost = document.getElementById('options-panel-crosshair') || this.optionsModal.querySelector('.options-body');
+      if (optionsHost) {
         const presetColors = [
           { hex: '#34d399', label: 'Emerald' },
           { hex: '#22d3ee', label: 'Cyan' },
@@ -568,12 +628,19 @@ export class UIController {
         group.className = 'setting-group';
         group.id = 'crosshair-setting-group';
         group.innerHTML = `
-          <div class="setting-header">
-            <div class="setting-label-wrap">
-              <span class="setting-name">Crosshair</span>
-              <span class="setting-desc">Customize reticle color, arm size, line thickness &amp; center gap</span>
+          <div class="crosshair-preview-stage">
+            <div class="crosshair-preview-info">
+              <div class="setting-label-wrap">
+                <span class="setting-name">Live Reticle Preview</span>
+                <span class="setting-desc">Test contrast against arena lighting</span>
+              </div>
+              <div class="crosshair-bg-pills">
+                <button type="button" class="crosshair-bg-btn active" data-ch-bg="dark">Dark</button>
+                <button type="button" class="crosshair-bg-btn" data-ch-bg="desert">Desert</button>
+                <button type="button" class="crosshair-bg-btn" data-ch-bg="sky">Sky</button>
+              </div>
             </div>
-            <div class="crosshair-preview-box" id="crosshair-preview-box" aria-hidden="true">
+            <div class="crosshair-preview-box" id="crosshair-preview-box" data-bg="dark" aria-hidden="true">
               <div class="crosshair-preview-line" id="ch-preview-top"></div>
               <div class="crosshair-preview-line" id="ch-preview-bottom"></div>
               <div class="crosshair-preview-line" id="ch-preview-left"></div>
@@ -598,7 +665,7 @@ export class UIController {
 
             <div class="crosshair-subrow">
               <div class="crosshair-subrow-header">
-                <span class="crosshair-subrow-label">Size</span>
+                <span class="crosshair-subrow-label">Arm Size</span>
                 <span class="crosshair-val-badge" id="val-crosshair-size">8px</span>
               </div>
               <div class="setting-control-row">
@@ -609,7 +676,7 @@ export class UIController {
 
             <div class="crosshair-subrow">
               <div class="crosshair-subrow-header">
-                <span class="crosshair-subrow-label">Thickness</span>
+                <span class="crosshair-subrow-label">Line Thickness</span>
                 <span class="crosshair-val-badge" id="val-crosshair-thickness">2px</span>
               </div>
               <div class="setting-control-row">
@@ -630,7 +697,17 @@ export class UIController {
             </div>
           </div>
         `;
-        optionsBody.appendChild(group);
+        optionsHost.appendChild(group);
+
+        const previewBox = group.querySelector('#crosshair-preview-box');
+        const bgBtns = group.querySelectorAll('.crosshair-bg-btn[data-ch-bg]');
+        bgBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const bg = btn.getAttribute('data-ch-bg') || 'dark';
+            if (previewBox) previewBox.setAttribute('data-bg', bg);
+            bgBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          });
+        });
       }
     }
 
@@ -773,6 +850,16 @@ export class UIController {
     if (this.btnOptions) {
       this.btnOptions.addEventListener('click', () => {
         this.showOptionsModal(true, 'main');
+      });
+    }
+
+    // Tab switching inside Options Modal
+    if (this.optionsTabButtons && this.optionsTabButtons.length > 0) {
+      this.optionsTabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-options-tab') || 'aim';
+          this.setOptionsTab(tab);
+        });
       });
     }
 
@@ -988,9 +1075,9 @@ export class UIController {
       });
 
       const metaByDifficulty = {
-        easy: { label: 'Easy', desc: 'Reaction: 450ms • Accuracy: 45% • Speed: Slow' },
-        medium: { label: 'Medium', desc: 'Reaction: 240ms • Accuracy: 75% • Speed: Standard' },
-        hard: { label: 'Hard', desc: 'Reaction: 120ms • Accuracy: 90% • Speed: Fast' }
+        easy: { label: 'Easy', desc: 'Reaction: 450ms • Accuracy: 45% • Speed: Slow', short: '450ms • 45% ACC' },
+        medium: { label: 'Medium', desc: 'Reaction: 240ms • Accuracy: 75% • Speed: Standard', short: '240ms • 75% ACC' },
+        hard: { label: 'Hard', desc: 'Reaction: 120ms • Accuracy: 90% • Speed: Fast', short: '120ms • 90% ACC' }
       };
       const meta = metaByDifficulty[curDifficulty] || metaByDifficulty.medium;
       if (this.valBotDifficulty) {
@@ -999,6 +1086,16 @@ export class UIController {
       if (this.descBotDifficulty) {
         this.descBotDifficulty.textContent = meta.desc;
       }
+      if (this.mainBotSpecEl) {
+        this.mainBotSpecEl.textContent = meta.short;
+      }
+    }
+
+    if (this.mainOptionsSummaryEl) {
+      const sensVal = (Number(settings.sensitivity) || 1.0).toFixed(2);
+      const qLabels = { low: 'Low', medium: 'Medium', high: 'High' };
+      const qLabel = qLabels[settings.graphicsQuality || 'medium'] || 'Medium';
+      this.mainOptionsSummaryEl.textContent = `Sens ${sensVal} • ${qLabel}`;
     }
 
     // Crosshair Customization & HUD Reticle Sync
@@ -1055,7 +1152,15 @@ export class UIController {
   }
 
   setModeTag(tag) {
-    if (this.modeTagEl) this.modeTagEl.textContent = tag;
+    if (this.modeTagEl) {
+      const spans = this.modeTagEl.querySelectorAll('span');
+      const labelSpan = spans.length > 1 ? spans[spans.length - 1] : null;
+      if (labelSpan) {
+        labelSpan.textContent = tag;
+      } else {
+        this.modeTagEl.textContent = tag;
+      }
+    }
     const upper = String(tag || '').toUpperCase();
     const isP2P = upper.includes('P2P');
     this.scoreboardState.mode = tag || 'BOT DUEL';
@@ -1086,6 +1191,7 @@ export class UIController {
       this.scoreboardState.remotePlayer.team = this.remoteTeam || 'red';
     }
     this.applyBannerTeamStyling();
+    this.syncPauseContext();
     if (this.scoreboardVisible) this.renderScoreboard();
   }
 
@@ -1103,6 +1209,7 @@ export class UIController {
     this.scoreboardState.localPlayer.deaths = enemyScore;
     this.scoreboardState.remotePlayer.kills = enemyScore;
     this.scoreboardState.remotePlayer.deaths = playerScore;
+    this.syncPauseContext();
     if (this.scoreboardVisible) this.renderScoreboard();
   }
 
@@ -1579,8 +1686,12 @@ export class UIController {
     if (card) {
       card.style.borderColor = isWin ? 'rgba(16, 185, 129, 0.4)' : 'rgba(244, 63, 94, 0.45)';
       card.style.boxShadow = isWin
-        ? '0 24px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(16, 185, 129, 0.2)'
-        : '0 24px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(244, 63, 94, 0.25)';
+        ? '0 24px 60px rgba(0, 0, 0, 0.85), 0 0 44px rgba(16, 185, 129, 0.2)'
+        : '0 24px 60px rgba(0, 0, 0, 0.85), 0 0 44px rgba(244, 63, 94, 0.25)';
+    }
+
+    if (this.gameOverEyebrowEl) {
+      this.gameOverEyebrowEl.textContent = isP2P ? 'P2P DUEL // ROUND COMPLETE' : 'BOT DUEL // ROUND COMPLETE';
     }
 
     if (this.gameOverTitle) {
@@ -1590,6 +1701,19 @@ export class UIController {
 
     if (this.gameOverSub) {
       this.gameOverSub.textContent = subtitle;
+    }
+
+    if (this.gameOverScoreLocalEl) {
+      this.gameOverScoreLocalEl.textContent = this.playerScore;
+    }
+    if (this.gameOverScoreRemoteEl) {
+      this.gameOverScoreRemoteEl.textContent = this.enemyScore;
+    }
+    if (this.gameOverLabelLocalEl) {
+      this.gameOverLabelLocalEl.textContent = this.localPlayerName || 'YOU';
+    }
+    if (this.gameOverLabelRemoteEl) {
+      this.gameOverLabelRemoteEl.textContent = this.remotePlayerName || (isP2P ? 'OPPONENT' : 'CRIMSON BOT');
     }
 
     if (isP2P) {
@@ -1836,95 +1960,47 @@ export class UIController {
 
   ensureCallsignUI() {
     if (typeof document === 'undefined' || !this.mainMenu) return;
-    if (document.getElementById('main-callsign-bar')) return;
 
-    const menuActions = this.mainMenu.querySelector('.menu-actions');
-    if (!menuActions || !menuActions.parentElement) return;
+    let bar = document.getElementById('main-callsign-bar');
+    if (!bar) {
+      const menuActions = this.mainMenu.querySelector('.menu-actions');
+      if (!menuActions || !menuActions.parentElement) return;
 
-    if (!document.getElementById('callsign-dynamic-styles') && document.head) {
-      const style = document.createElement('style');
-      style.id = 'callsign-dynamic-styles';
-      style.textContent = `
-        .callsign-bar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          background: rgba(255, 255, 255, 0.025);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 10px;
-          padding: 7px 12px;
-          margin-bottom: 12px;
-        }
-        .callsign-label {
-          font-family: var(--font-display);
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 1px;
-          text-transform: uppercase;
-          color: var(--text-secondary);
-          white-space: nowrap;
-        }
-        .callsign-input {
-          flex: 1;
-          max-width: 240px;
-          background: rgba(9, 9, 11, 0.92);
-          border: 1px solid var(--border-medium);
-          border-radius: 7px;
-          padding: 6px 10px;
-          color: var(--text-primary);
-          font-family: var(--font-mono);
-          font-size: 12.5px;
-          font-weight: 600;
-          outline: none;
-          user-select: text;
-          -webkit-user-select: text;
-          transition: border-color 0.15s, box-shadow 0.15s;
-        }
-        .callsign-input:focus {
-          border-color: var(--accent-warm);
-          box-shadow: 0 0 0 2px rgba(255, 92, 40, 0.2);
-        }
-        .callsign-input::placeholder {
-          color: var(--text-muted);
-          font-weight: 400;
-        }
+      bar = document.createElement('div');
+      bar.className = 'callsign-bar';
+      bar.id = 'main-callsign-bar';
+      bar.innerHTML = `
+        <label class="callsign-label" for="input-player-callsign">Callsign</label>
+        <input
+          type="text"
+          id="input-player-callsign"
+          class="callsign-input"
+          maxlength="16"
+          placeholder="PLAYER"
+          autocomplete="off"
+          spellcheck="false"
+        />
       `;
-      document.head.appendChild(style);
+      menuActions.insertAdjacentElement('beforebegin', bar);
     }
-
-    const bar = document.createElement('div');
-    bar.className = 'callsign-bar';
-    bar.id = 'main-callsign-bar';
-    bar.innerHTML = `
-      <label class="callsign-label" for="input-player-callsign">Callsign</label>
-      <input
-        type="text"
-        id="input-player-callsign"
-        class="callsign-input"
-        maxlength="16"
-        placeholder="PLAYER"
-        autocomplete="off"
-        spellcheck="false"
-      />
-    `;
-
-    menuActions.insertAdjacentElement('beforebegin', bar);
 
     const input = bar.querySelector('#input-player-callsign');
     if (input) {
       input.value = this.localPlayerName;
-      input.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter') input.blur();
-      });
-      input.addEventListener('input', (e) => {
-        this.savePlayerName(e.target.value);
-      });
-      input.addEventListener('blur', (e) => {
-        const saved = this.savePlayerName(e.target.value);
-        e.target.value = saved;
-      });
+      if (!input.dataset.bound) {
+        input.dataset.bound = '1';
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') input.blur();
+        });
+        input.addEventListener('input', (e) => {
+          this.savePlayerName(e.target.value);
+        });
+        input.addEventListener('blur', (e) => {
+          const saved = this.savePlayerName(e.target.value);
+          e.target.value = saved;
+        });
+      }
     }
   }
 

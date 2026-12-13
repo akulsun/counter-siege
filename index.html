@@ -16,40 +16,40 @@
        ========================================================================== */
     :root {
       /* Aesthetic Typography Tokens */
-      --font-brand: 'Syne', -apple-system, sans-serif;
-      --font-display: Arial, Helvetica, sans-serif;
-      --font-ui: Arial, Helvetica, sans-serif;
-      --font-mono: Arial, Helvetica, sans-serif;
+      --font-brand: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Rajdhani', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', Consolas, monospace;
 
-      /* Surfaces - Matte Black & Gunmetal Charcoal Glass (Zero Blue Tint) */
-      --bg-dark: #08080a;
-      --bg-surface: #0e0e11;
-      --bg-surface-elevated: #151518;
-      --bg-glass: rgba(12, 12, 14, 0.82);
-      --bg-glass-elevated: rgba(18, 18, 20, 0.92);
-      --bg-glass-card: rgba(15, 15, 18, 0.78);
-      --bg-glass-card-hover: rgba(24, 24, 28, 0.92);
-      --bg-glass-card-selected: rgba(28, 28, 34, 0.98);
+      /* Surfaces - Matte Black & Gunmetal Charcoal Glass */
+      --bg-dark: #07080b;
+      --bg-surface: #0e1015;
+      --bg-surface-elevated: #151820;
+      --bg-glass: rgba(11, 13, 18, 0.80);
+      --bg-glass-elevated: rgba(16, 19, 26, 0.92);
+      --bg-glass-card: rgba(15, 17, 23, 0.82);
+      --bg-glass-card-hover: rgba(24, 27, 36, 0.94);
+      --bg-glass-card-selected: rgba(30, 32, 40, 0.98);
 
       /* Hairline Borders */
-      --border-subtle: rgba(255, 255, 255, 0.07);
-      --border-medium: rgba(255, 255, 255, 0.14);
-      --border-highlight: rgba(255, 255, 255, 0.28);
-      --border-accent: rgba(255, 92, 40, 0.45);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-medium: rgba(255, 255, 255, 0.15);
+      --border-highlight: rgba(255, 255, 255, 0.30);
+      --border-accent: rgba(255, 92, 40, 0.48);
 
       /* Tactical Accents */
       --accent-warm: #ff5c28;
       --accent-warm-hover: #ff7244;
-      --accent-warm-glow: rgba(255, 92, 40, 0.28);
+      --accent-warm-glow: rgba(255, 92, 40, 0.30);
       --accent-sand: #e2b472;
       --accent-sand-muted: #8e734c;
-      --accent-sand-glow: rgba(226, 180, 114, 0.3);
+      --accent-sand-glow: rgba(226, 180, 114, 0.32);
       --accent-orange: #ff9800;
 
       /* High-Contrast Typography */
       --text-primary: #f8fafc;
       --text-secondary: #94a3b8;
-      --text-muted: #5e6b7e;
+      --text-muted: #64748b;
 
       /* In-Game Tactical HUD Colors */
       --hud-green: #10b981;
@@ -60,8 +60,8 @@
       --hud-blue: #38bdf8;
       --hud-blue-glow: rgba(56, 189, 248, 0.35);
 
-      --hud-bg: rgba(11, 11, 13, 0.85);
-      --hud-border: rgba(255, 255, 255, 0.08);
+      --hud-bg: rgba(11, 12, 16, 0.85);
+      --hud-border: rgba(255, 255, 255, 0.09);
       --hud-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.03);
 
       /* Motion */
@@ -77,8 +77,6 @@
       padding: 0;
       user-select: none;
       -webkit-user-select: none;
-      font-family: Arial, Helvetica, sans-serif;
-      font-style: italic;
     }
 
     html,
@@ -88,8 +86,8 @@
       overflow: hidden;
       background-color: var(--bg-dark);
       color: var(--text-primary);
-      font-family: Arial, Helvetica, sans-serif;
-      font-style: italic;
+      font-family: var(--font-ui);
+      font-style: normal;
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
@@ -99,8 +97,8 @@
     input,
     select,
     textarea {
-      font-family: Arial, Helvetica, sans-serif;
-      font-style: italic;
+      font-family: inherit;
+      font-style: normal;
     }
 
     #game-canvas {
@@ -972,71 +970,301 @@
     .weapon-select-backdrop {
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at 50% 35%, rgba(18, 18, 22, 0.92), rgba(6, 6, 8, 0.98));
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
+      background: radial-gradient(circle at 50% 35%, rgba(12, 14, 20, 0.72), rgba(5, 6, 9, 0.90));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: 20px;
       overflow-y: auto;
       animation: modalFadeIn 0.22s var(--ease-tactical);
       z-index: 100;
     }
 
+    .menu-backdrop {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(10, 12, 18, 0.38), rgba(5, 6, 9, 0.80)),
+        linear-gradient(180deg, rgba(6, 7, 10, 0.35) 0%, rgba(6, 7, 10, 0.65) 100%);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+    }
+
+    /* Custom Slim Scrollbar for Menus */
+    .menu-card::-webkit-scrollbar,
+    .weapon-select-card::-webkit-scrollbar,
+    .options-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    .menu-card::-webkit-scrollbar-track,
+    .weapon-select-card::-webkit-scrollbar-track,
+    .options-body::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .menu-card::-webkit-scrollbar-thumb,
+    .weapon-select-card::-webkit-scrollbar-thumb,
+    .options-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+    }
+    .menu-card::-webkit-scrollbar-thumb:hover,
+    .weapon-select-card::-webkit-scrollbar-thumb:hover,
+    .options-body::-webkit-scrollbar-thumb:hover {
+      background: rgba(226, 180, 114, 0.45);
+    }
+
     /* Common Card Styling */
     .menu-card {
       width: 100%;
-      max-width: 580px;
+      max-width: 620px;
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
       margin: auto;
       flex-shrink: 0;
-      background: rgba(13, 13, 16, 0.90);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      background:
+        radial-gradient(circle at 50% -15%, rgba(255, 92, 40, 0.08), transparent 55%),
+        rgba(11, 13, 18, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.11);
       border-radius: 18px;
-      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.85), 0 0 50px rgba(255, 92, 40, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-      padding: 38px 42px;
+      box-shadow:
+        0 32px 84px rgba(0, 0, 0, 0.85),
+        0 0 60px rgba(255, 92, 40, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      padding: 30px 34px 26px;
       position: relative;
-      overflow: hidden;
       backdrop-filter: blur(28px);
       -webkit-backdrop-filter: blur(28px);
+    }
+
+    .menu-card.main-menu-card {
+      max-width: 720px;
     }
 
     .menu-card::before {
       content: '';
       position: absolute;
       top: 0;
-      left: 15%;
-      right: 15%;
+      left: 12%;
+      right: 12%;
       height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(255, 92, 40, 0.8), rgba(226, 180, 114, 0.8), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255, 92, 40, 0.85), rgba(226, 180, 114, 0.85), transparent);
+      pointer-events: none;
     }
 
-    /* Brand Header */
+    /* Main Menu Header & Brand */
+    .main-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
     .brand-header {
-      margin-bottom: 24px;
-      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      text-align: left;
+      margin-bottom: 0;
+    }
+
+    .brand-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--accent-sand);
+    }
+
+    .brand-eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-warm);
+      box-shadow: 0 0 8px var(--accent-warm);
+      animation: pulseDot 2s infinite ease-in-out;
     }
 
     .brand-title {
       font-family: var(--font-brand) !important;
       font-style: normal !important;
-      font-size: 38px;
+      font-size: 34px;
       font-weight: 800;
-      letter-spacing: 2px;
+      letter-spacing: 1.5px;
+      line-height: 1;
       margin-bottom: 0;
-      background: linear-gradient(135deg, #ffffff 40%, #cbd5e1 100%);
+      background: linear-gradient(135deg, #ffffff 35%, #e2b472 100%);
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-      text-shadow: 0 4px 30px rgba(0, 0, 0, 0.7);
+      filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.6));
     }
 
-    /* Action Buttons */
+    .callsign-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 10px;
+      padding: 6px 8px 6px 12px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .callsign-bar:focus-within {
+      border-color: rgba(255, 92, 40, 0.55);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .callsign-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .callsign-input {
+      width: 152px;
+      background: rgba(7, 8, 11, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 6px 10px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .callsign-input:focus {
+      border-color: var(--accent-warm);
+      box-shadow: 0 0 0 2px rgba(255, 92, 40, 0.22);
+    }
+
+    .callsign-input::placeholder {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* Action Buttons & Main Menu Sections */
     .menu-actions {
       display: flex;
       flex-direction: column;
+      gap: 11px;
+      margin-bottom: 18px;
+    }
+
+    .menu-solo-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 12px;
+      border-radius: 13px;
+      background: linear-gradient(155deg, rgba(255, 92, 40, 0.11) 0%, rgba(20, 22, 29, 0.72) 55%);
+      border: 1px solid rgba(255, 92, 40, 0.26);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .menu-mp-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .btn-tile {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
       gap: 12px;
-      margin-bottom: 24px;
+      padding: 13px 16px;
+      text-align: left;
+    }
+
+    .btn-tile-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--accent-sand);
+      transition: all 0.2s var(--ease-tactical);
+    }
+
+    .btn-tile:hover .btn-tile-icon {
+      background: rgba(226, 180, 114, 0.14);
+      border-color: rgba(226, 180, 114, 0.35);
+      color: #fff;
+    }
+
+    .btn-tile-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .btn-tile-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+
+    .btn-tile-sub {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
+      text-transform: none;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-options-bar {
+      justify-content: space-between;
+      padding: 12px 16px;
+    }
+
+    .btn-options-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-options-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      text-transform: none;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 3px 9px;
+      border-radius: 9999px;
     }
 
     .btn {
@@ -1044,15 +1272,15 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      padding: 14px 24px;
+      padding: 13px 22px;
       border-radius: 10px;
-      font-size: 14.5px;
+      font-size: 15px;
       font-weight: 700;
       font-family: var(--font-display);
       letter-spacing: 1.2px;
       text-transform: uppercase;
       cursor: pointer;
-      transition: all 0.2s var(--ease-tactical);
+      transition: all 0.18s var(--ease-tactical);
       border: 1px solid transparent;
       outline: none;
       position: relative;
@@ -1060,7 +1288,7 @@
 
     .btn:focus-visible {
       outline: 2px solid var(--accent-warm);
-      outline-offset: 3px;
+      outline-offset: 2px;
     }
 
     .btn:active {
@@ -1075,35 +1303,35 @@
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, #ff5c28 0%, #eb4714 100%);
+      background: linear-gradient(135deg, #ff6330 0%, #e64512 100%);
       color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      box-shadow: 0 8px 24px rgba(255, 92, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 8px 24px rgba(255, 92, 40, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
 
     .btn-primary:hover {
-      background: linear-gradient(135deg, #ff6c3b 0%, #f4501a 100%);
-      transform: translateY(-2px);
-      box-shadow: 0 12px 30px rgba(255, 92, 40, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      background: linear-gradient(135deg, #ff7346 0%, #f3521d 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px rgba(255, 92, 40, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.36);
     }
 
     .btn-secondary {
-      background: rgba(20, 20, 24, 0.8);
+      background: rgba(20, 22, 29, 0.85);
       color: var(--text-primary);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.10);
       backdrop-filter: blur(10px);
     }
 
     .btn-secondary:hover {
-      background: rgba(30, 30, 36, 0.95);
-      border-color: rgba(255, 255, 255, 0.2);
-      transform: translateY(-2px);
+      background: rgba(29, 32, 42, 0.96);
+      border-color: rgba(226, 180, 114, 0.34);
+      transform: translateY(-1px);
       color: #fff;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
     }
 
     .btn-outline {
-      background: transparent;
+      background: rgba(255, 255, 255, 0.02);
       color: var(--text-secondary);
       border: 1px solid var(--border-medium);
     }
@@ -1111,8 +1339,55 @@
     .btn-outline:hover {
       color: var(--text-primary);
       border-color: var(--border-highlight);
-      background: rgba(255, 255, 255, 0.04);
+      background: rgba(255, 255, 255, 0.06);
       transform: translateY(-1px);
+    }
+
+    .bot-difficulty-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(9, 10, 14, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 9px;
+      padding: 7px 10px;
+      flex-wrap: wrap;
+    }
+
+    .bot-difficulty-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bot-difficulty-label {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .bot-difficulty-spec {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .bot-difficulty-pills {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+      max-width: 240px;
+    }
+
+    .bot-difficulty-pills .btn-preset {
+      padding: 5px 10px;
+      font-size: 11.5px;
     }
 
     /* P2P Connection Panels */
@@ -1120,20 +1395,20 @@
       display: none;
       flex-direction: column;
       gap: 12px;
-      background: rgba(14, 14, 17, 0.92);
-      border: 1px solid rgba(226, 180, 114, 0.25);
-      border-radius: 10px;
-      padding: 18px 20px;
-      margin-bottom: 22px;
+      background: rgba(12, 14, 20, 0.94);
+      border: 1px solid rgba(226, 180, 114, 0.28);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
       animation: modalFadeIn 0.2s var(--ease-tactical);
-      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(0, 0, 0, 0.5);
     }
 
     .panel-title {
-      font-size: 11px;
+      font-size: 12px;
       font-family: var(--font-display);
       text-transform: uppercase;
-      letter-spacing: 1.5px;
+      letter-spacing: 1.6px;
       color: var(--accent-sand);
       font-weight: 700;
     }
@@ -1145,14 +1420,16 @@
 
     .text-input {
       flex: 1;
-      background: rgba(9, 9, 11, 0.95);
+      background: rgba(7, 8, 11, 0.95);
       border: 1px solid var(--border-medium);
       border-radius: 8px;
-      padding: 11px 16px;
+      padding: 10px 14px;
       color: var(--text-primary);
       font-family: var(--font-mono);
       font-size: 13.5px;
       outline: none;
+      user-select: text;
+      -webkit-user-select: text;
       transition: all 0.15s;
     }
 
@@ -1163,12 +1440,12 @@
 
     .room-code-display {
       font-family: var(--font-mono);
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 700;
       color: var(--accent-sand);
       letter-spacing: 2px;
-      padding: 12px;
-      background: rgba(9, 9, 11, 0.95);
+      padding: 10px 12px;
+      background: rgba(7, 8, 11, 0.95);
       border: 1px dashed rgba(226, 180, 114, 0.4);
       border-radius: 8px;
       text-align: center;
@@ -1179,7 +1456,6 @@
     .room-code-display:hover {
       border-color: var(--accent-sand);
       background: rgba(226, 180, 114, 0.08);
-      transform: scale(1.01);
     }
 
     .status-text {
@@ -1197,11 +1473,12 @@
       border-radius: 50%;
       background: var(--hud-yellow);
       animation: pulseDot 1.5s infinite;
+      flex-shrink: 0;
     }
 
-    /* Keybindings Sheet & Controls Bento Guide */
+    /* Keybindings Sheet & Controls Guide */
     .controls-guide-title {
-      font-size: 10px;
+      font-size: 11px;
       font-family: var(--font-display);
       text-transform: uppercase;
       letter-spacing: 2px;
@@ -1223,39 +1500,36 @@
     }
 
     .controls-sheet {
-      border-top: none;
-      padding-top: 0;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
     }
 
     .control-chip {
       background: rgba(255, 255, 255, 0.025);
       border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 8px;
-      padding: 7px 6px;
+      padding: 6px 10px;
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 4px;
+      justify-content: space-between;
+      gap: 8px;
       transition: all 0.15s ease;
-      text-align: center;
     }
 
     .control-chip:hover {
       background: rgba(255, 255, 255, 0.05);
-      border-color: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.13);
     }
 
     .control-chip .key-badge {
       display: inline-block;
       padding: 2px 6px;
-      background: rgba(226, 180, 114, 0.1);
-      border: 1px solid rgba(226, 180, 114, 0.25);
+      background: rgba(226, 180, 114, 0.11);
+      border: 1px solid rgba(226, 180, 114, 0.28);
       border-radius: 4px;
       font-family: var(--font-mono);
-      font-size: 9.5px;
+      font-size: 10px;
       font-weight: 700;
       color: var(--accent-sand);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -1264,21 +1538,32 @@
 
     .control-chip .chip-label {
       font-family: var(--font-display);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.7px;
       text-transform: uppercase;
-      color: var(--text-muted);
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
-    .menu-footer-tag {
-      margin-top: 18px;
-      text-align: center;
-      font-family: var(--font-mono);
-      font-size: 9px;
-      letter-spacing: 1.5px;
-      color: rgba(148, 163, 184, 0.4);
-      text-transform: uppercase;
+    @media (max-width: 640px) {
+      .menu-card,
+      .menu-card.main-menu-card {
+        padding: 22px 18px;
+      }
+      .menu-mp-row {
+        grid-template-columns: 1fr;
+      }
+      .controls-sheet {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .callsign-bar {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .callsign-input {
+        flex: 1;
+      }
     }
 
     /* ==========================================================================
@@ -1868,6 +2153,102 @@
       justify-content: center;
     }
 
+    .pause-card {
+      max-width: 420px;
+      padding: 28px 30px;
+      text-align: center;
+    }
+
+    .pause-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .modal-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent-sand);
+    }
+
+    .pause-title {
+      font-family: var(--font-brand) !important;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      line-height: 1.05;
+    }
+
+    .pause-context-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 18px;
+    }
+
+    .pause-mode-pill {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      background: rgba(226, 180, 114, 0.12);
+      border: 1px solid rgba(226, 180, 114, 0.30);
+      color: var(--accent-sand);
+    }
+
+    .pause-score-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pause-score-you { color: var(--hud-blue); }
+    .pause-score-enemy { color: var(--hud-red); }
+    .pause-score-sep { color: var(--text-muted); font-size: 12px; }
+
+    .pause-footer-hint {
+      margin-top: 16px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    .pause-footer-hint kbd,
+    .options-footer-hint kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      margin: 0 3px;
+    }
+
     #game-over-modal {
       position: absolute;
       inset: 0;
@@ -1878,36 +2259,117 @@
     }
 
     .game-over-card {
-      background: rgba(13, 13, 16, 0.92);
+      background:
+        radial-gradient(circle at 50% -15%, rgba(255, 255, 255, 0.05), transparent 55%),
+        rgba(11, 13, 18, 0.94);
       border: 1px solid var(--border-medium);
       border-radius: 18px;
-      padding: 40px 48px;
+      padding: 34px 38px 30px;
       text-align: center;
-      max-width: 440px;
+      max-width: 460px;
       width: 100%;
-      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.9);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 32px 84px rgba(0, 0, 0, 0.9);
       animation: modalFadeIn 0.25s var(--ease-tactical);
       backdrop-filter: blur(28px);
       -webkit-backdrop-filter: blur(28px);
     }
 
-    .game-over-title {
+    .game-over-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 14%;
+      right: 14%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+      pointer-events: none;
+    }
+
+    .game-over-eyebrow {
+      display: inline-block;
       font-family: var(--font-display);
-      font-size: 38px;
+      font-size: 11px;
       font-weight: 700;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .game-over-title {
+      font-family: var(--font-brand) !important;
+      font-size: 36px;
+      font-weight: 800;
       letter-spacing: 1px;
       text-transform: uppercase;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
+      line-height: 1.05;
     }
 
     .game-over-title.win {
       color: var(--hud-green);
-      text-shadow: 0 0 24px var(--hud-green-glow);
+      text-shadow: 0 0 26px var(--hud-green-glow);
     }
 
     .game-over-title.loss {
       color: var(--hud-red);
-      text-shadow: 0 0 24px var(--hud-red-glow);
+      text-shadow: 0 0 26px var(--hud-red-glow);
+    }
+
+    .game-over-subtitle {
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      margin-bottom: 18px;
+      line-height: 1.4;
+    }
+
+    .game-over-scoreboard {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+    }
+
+    .go-score-side {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .go-score-label {
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .go-score-num {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .go-score-num.you { color: var(--hud-blue); text-shadow: 0 0 12px var(--hud-blue-glow); }
+    .go-score-num.enemy { color: var(--hud-red); text-shadow: 0 0 12px var(--hud-red-glow); }
+
+    .go-score-vs {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
     }
 
     /* Keyframe Animations */
@@ -1945,48 +2407,126 @@
     }
 
     /* ==========================================================================
-       TACTICAL OPTIONS & SETTINGS MODAL
+       TACTICAL OPTIONS & SETTINGS MODAL (TABBED)
        ========================================================================== */
     .options-card {
-      max-width: 520px;
-      padding: 32px 36px;
+      max-width: 620px;
+      padding: 26px 30px 24px;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 36px);
+      overflow: hidden;
     }
 
     .options-header {
-      margin-bottom: 22px;
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      text-align: left;
       border-bottom: 1px solid var(--border-subtle);
       padding-bottom: 14px;
     }
 
+    .options-header-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
     .options-title {
-      font-family: var(--font-display) !important;
+      font-family: var(--font-brand) !important;
       font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 2px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
       color: var(--text-primary);
       text-transform: uppercase;
-      margin-bottom: 4px;
+      margin-bottom: 0;
     }
 
     .options-subtitle {
       font-size: 12px;
-      color: var(--text-muted);
-      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+      letter-spacing: 0.2px;
+    }
+
+    .options-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      padding: 4px;
+      background: rgba(7, 8, 11, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      margin-bottom: 16px;
+      flex-shrink: 0;
+    }
+
+    .options-tab-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.16s var(--ease-tactical);
+    }
+
+    .options-tab-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .options-tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .options-tab-btn.active {
+      background: linear-gradient(135deg, rgba(255, 92, 40, 0.18), rgba(226, 180, 114, 0.12));
+      border-color: rgba(255, 92, 40, 0.45);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     }
 
     .options-body {
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      margin-bottom: 24px;
+      gap: 12px;
+      margin-bottom: 18px;
+      overflow-y: auto;
+      padding-right: 4px;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .options-tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      animation: modalFadeIn 0.18s var(--ease-tactical);
+    }
+
+    .options-tab-panel.active {
+      display: flex;
     }
 
     .setting-group {
-      background: rgba(255, 255, 255, 0.02);
+      background: rgba(255, 255, 255, 0.025);
       border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      padding: 14px 16px;
+      border-radius: 11px;
+      padding: 13px 15px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -1995,7 +2535,7 @@
 
     .setting-group:hover {
       border-color: rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.035);
+      background: rgba(255, 255, 255, 0.04);
     }
 
     .setting-header {
@@ -2013,35 +2553,37 @@
 
     .setting-name {
       font-family: var(--font-display);
-      font-size: 13.5px;
-      font-weight: 600;
+      font-size: 14.5px;
+      font-weight: 700;
       color: var(--text-primary);
-      letter-spacing: 0.5px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
     }
 
     .setting-desc {
-      font-size: 11px;
-      color: var(--text-muted);
-      line-height: 1.3;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.35;
     }
 
     .setting-val-display {
       font-family: var(--font-mono);
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--accent-sand);
-      background: rgba(226, 180, 114, 0.08);
-      border: 1px solid rgba(226, 180, 114, 0.22);
+      background: rgba(226, 180, 114, 0.09);
+      border: 1px solid rgba(226, 180, 114, 0.24);
       border-radius: 6px;
-      padding: 3px 8px;
-      min-width: 52px;
+      padding: 4px 10px;
+      min-width: 58px;
       text-align: center;
+      white-space: nowrap;
     }
 
     .setting-control-row {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
 
     /* Range Slider */
@@ -2051,7 +2593,7 @@
       appearance: none;
       height: 6px;
       border-radius: 3px;
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.11);
       outline: none;
       cursor: pointer;
       transition: background 0.2s;
@@ -2064,8 +2606,8 @@
     .tactical-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       border-radius: 50%;
       background: var(--accent-warm);
       border: 2px solid #ffffff;
@@ -2075,13 +2617,13 @@
     }
 
     .tactical-slider::-webkit-slider-thumb:hover {
-      transform: scale(1.15);
+      transform: scale(1.14);
       background: var(--accent-warm-hover);
     }
 
     .tactical-slider::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       border-radius: 50%;
       background: var(--accent-warm);
       border: 2px solid #ffffff;
@@ -2093,7 +2635,7 @@
     /* Numeric Input */
     .tactical-num-input {
       width: 68px;
-      background: rgba(9, 9, 11, 0.95);
+      background: rgba(7, 8, 11, 0.95);
       border: 1px solid var(--border-medium);
       border-radius: 6px;
       padding: 6px 8px;
@@ -2103,6 +2645,8 @@
       font-weight: 600;
       text-align: center;
       outline: none;
+      user-select: text;
+      -webkit-user-select: text;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
 
@@ -2167,38 +2711,67 @@
 
     .btn-preset {
       flex: 1;
-      padding: 9px 12px;
-      font-size: 12px;
+      padding: 8px 12px;
+      font-size: 12.5px;
       font-weight: 700;
-      background: rgba(22, 24, 28, 0.95);
+      background: rgba(18, 20, 26, 0.92);
       color: var(--text-secondary);
       border: 1px solid var(--border-medium);
-      border-radius: 6px;
+      border-radius: 7px;
       cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: all 0.18s var(--ease-tactical);
       text-align: center;
-      font-family: Arial, Helvetica, sans-serif !important;
-      font-style: italic !important;
-      letter-spacing: 0.3px;
+      font-family: var(--font-display);
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
     }
 
     .btn-preset:hover {
       color: var(--text-primary);
       border-color: var(--border-highlight);
-      background: rgba(32, 35, 42, 0.95);
+      background: rgba(30, 33, 42, 0.95);
     }
 
     .btn-preset.active {
       background: rgba(255, 92, 40, 0.16);
       border-color: var(--accent-warm);
       color: #ffffff;
-      box-shadow: 0 0 14px rgba(255, 92, 40, 0.3);
+      box-shadow: 0 0 14px rgba(255, 92, 40, 0.28);
     }
 
     .options-actions {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 12px;
-      justify-content: flex-end;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .options-footer-hint {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .options-actions-btns {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    @media (max-width: 560px) {
+      .options-card {
+        padding: 20px 16px;
+      }
+      .options-tabs {
+        grid-template-columns: 1fr;
+      }
+      .options-footer-hint {
+        display: none;
+      }
     }
   </style>
 </head>
@@ -2654,30 +3227,79 @@
 
   <!-- Main Menu -->
   <div class="menu-backdrop" id="main-menu">
-    <div class="menu-card">
-      <div class="brand-header">
-        <h1 class="brand-title">COUNTER SIEGE</h1>
+    <div class="menu-card main-menu-card">
+      <div class="main-header">
+        <div class="brand-header">
+          <span class="brand-eyebrow"><span class="brand-eyebrow-dot"></span>TACTICAL 1V1 ARENA</span>
+          <h1 class="brand-title">COUNTER SIEGE</h1>
+        </div>
+
+        <div class="callsign-bar" id="main-callsign-bar">
+          <label class="callsign-label" for="input-player-callsign">Callsign</label>
+          <input
+            type="text"
+            id="input-player-callsign"
+            class="callsign-input"
+            maxlength="16"
+            placeholder="PLAYER"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
       </div>
 
       <div class="menu-actions">
-        <button class="btn btn-primary" id="btn-play-bot">
-          <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-          <span>Play vs Bot</span>
-        </button>
-        <button class="btn btn-secondary" id="btn-host-room">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"></path></svg>
-          <span>Host Match</span>
-        </button>
-        <button class="btn btn-secondary" id="btn-join-room">
-          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-          <span>Join Match</span>
-        </button>
-        <button class="btn btn-secondary" id="btn-options">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-          <span>Options</span>
+        <!-- Solo Practice vs AI -->
+        <div class="menu-solo-panel">
+          <button class="btn btn-primary" id="btn-play-bot">
+            <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            <span>Play vs Bot</span>
+          </button>
+          <div class="bot-difficulty-bar" id="main-bot-difficulty">
+            <div class="bot-difficulty-meta">
+              <span class="bot-difficulty-label">AI Difficulty</span>
+              <span class="bot-difficulty-spec" id="main-bot-spec">240ms • 75% ACC</span>
+            </div>
+            <div class="bot-difficulty-pills">
+              <button type="button" class="btn-preset" data-difficulty="easy">Easy</button>
+              <button type="button" class="btn-preset active" data-difficulty="medium">Medium</button>
+              <button type="button" class="btn-preset" data-difficulty="hard">Hard</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1v1 P2P Multiplayer -->
+        <div class="menu-mp-row">
+          <button class="btn btn-secondary btn-tile" id="btn-host-room">
+            <span class="btn-tile-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"></path></svg>
+            </span>
+            <span class="btn-tile-text">
+              <span class="btn-tile-title">Host Match</span>
+              <span class="btn-tile-sub">Create P2P room &amp; invite</span>
+            </span>
+          </button>
+          <button class="btn btn-secondary btn-tile" id="btn-join-room">
+            <span class="btn-tile-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+            </span>
+            <span class="btn-tile-text">
+              <span class="btn-tile-title">Join Match</span>
+              <span class="btn-tile-sub">Enter room code to duel</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Settings Bar -->
+        <button class="btn btn-secondary btn-options-bar" id="btn-options">
+          <span class="btn-options-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Options &amp; Crosshair</span>
+          </span>
+          <span class="btn-options-meta" id="main-options-summary">Sens 1.00 • Medium</span>
         </button>
       </div>
 
@@ -2710,17 +3332,18 @@
 
       <!-- Tactical Controls Guide -->
       <div class="controls-guide-title">
-        <span>CONTROLS</span>
+        <span>FIELD CONTROLS</span>
       </div>
       <div class="controls-sheet">
-        <div class="control-chip"><span class="key-badge">WASD</span><span class="chip-label">Move</span></div>
-        <div class="control-chip"><span class="key-badge">Q / E</span><span class="chip-label">Lean</span></div>
-        <div class="control-chip"><span class="key-badge">SPACE</span><span class="chip-label">Jump</span></div>
-        <div class="control-chip"><span class="key-badge">CTRL</span><span class="chip-label">Crouch</span></div>
-        <div class="control-chip"><span class="key-badge">LMB / RMB</span><span class="chip-label">Fire / Aim</span></div>
-        <div class="control-chip"><span class="key-badge">R</span><span class="chip-label">Reload</span></div>
-        <div class="control-chip"><span class="key-badge">1 - 3</span><span class="chip-label">Weapons</span></div>
-        <div class="control-chip"><span class="key-badge">ESC</span><span class="chip-label">Menu</span></div>
+        <div class="control-chip"><span class="chip-label">Move</span><span class="key-badge">WASD</span></div>
+        <div class="control-chip"><span class="chip-label">Lean</span><span class="key-badge">Q / E</span></div>
+        <div class="control-chip"><span class="chip-label">Jump</span><span class="key-badge">SPACE</span></div>
+        <div class="control-chip"><span class="chip-label">Crouch</span><span class="key-badge">CTRL</span></div>
+        <div class="control-chip"><span class="chip-label">Fire / ADS</span><span class="key-badge">LMB / RMB</span></div>
+        <div class="control-chip"><span class="chip-label">Reload</span><span class="key-badge">R</span></div>
+        <div class="control-chip"><span class="chip-label">Weapons</span><span class="key-badge">1 - 3</span></div>
+        <div class="control-chip"><span class="chip-label">Scoreboard</span><span class="key-badge">TAB</span></div>
+        <div class="control-chip"><span class="chip-label">Pause</span><span class="key-badge">ESC</span></div>
       </div>
     </div>
   </div>
@@ -2729,124 +3352,195 @@
   <div id="options-modal" class="modal-backdrop" style="display: none;">
     <div class="menu-card options-card">
       <div class="options-header">
-        <h2 class="options-title">OPTIONS & CONTROLS</h2>
-        <span class="options-subtitle">Tune aiming sensitivity & smooth response</span>
+        <div class="options-header-text">
+          <span class="modal-eyebrow">SYSTEM // CONFIGURATION</span>
+          <h2 class="options-title">OPTIONS &amp; SETTINGS</h2>
+          <span class="options-subtitle">Tune aim response, custom reticle, graphics &amp; AI difficulty</span>
+        </div>
+      </div>
+
+      <!-- Tab Switcher -->
+      <div class="options-tabs" role="tablist" aria-label="Options Categories">
+        <button type="button" class="options-tab-btn active" data-options-tab="aim" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+          <span>Aim &amp; Controls</span>
+        </button>
+        <button type="button" class="options-tab-btn" data-options-tab="crosshair" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path><circle cx="12" cy="12" r="2"></circle></svg>
+          <span>Crosshair</span>
+        </button>
+        <button type="button" class="options-tab-btn" data-options-tab="video" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+          <span>Video &amp; AI</span>
+        </button>
       </div>
 
       <div class="options-body">
-        <!-- Mouse Sensitivity -->
-        <div class="setting-group">
-          <div class="setting-header">
-            <div class="setting-label-wrap">
-              <span class="setting-name">Mouse Sensitivity</span>
-              <span class="setting-desc">Primary camera rotation speed multiplier</span>
+        <!-- Tab 1: Aim & Controls -->
+        <div class="options-tab-panel active" data-options-panel="aim">
+          <!-- Mouse Sensitivity -->
+          <div class="setting-group">
+            <div class="setting-header">
+              <div class="setting-label-wrap">
+                <span class="setting-name">Mouse Sensitivity</span>
+                <span class="setting-desc">Primary camera rotation speed multiplier</span>
+              </div>
+              <div class="setting-val-display" id="val-sensitivity">1.00</div>
             </div>
-            <div class="setting-val-display" id="val-sensitivity">1.00</div>
-          </div>
-          <div class="setting-control-row">
-            <input type="range" class="tactical-slider" id="slider-sensitivity" min="0.10" max="4.00" step="0.05" value="1.00" />
-            <input type="number" class="tactical-num-input" id="num-sensitivity" min="0.10" max="4.00" step="0.05" value="1.00" />
-          </div>
-        </div>
-
-        <!-- Aim Smoothing -->
-        <div class="setting-group">
-          <div class="setting-header">
-            <div class="setting-label-wrap">
-              <span class="setting-name">Aim Smoothing</span>
-              <span class="setting-desc">Eliminates mouse micro-jitter & frame stutter for silky smooth tracking</span>
+            <div class="setting-control-row">
+              <input type="range" class="tactical-slider" id="slider-sensitivity" min="0.10" max="4.00" step="0.05" value="1.00" />
+              <input type="number" class="tactical-num-input" id="num-sensitivity" min="0.10" max="4.00" step="0.05" value="1.00" />
             </div>
-            <div class="setting-val-display" id="val-smoothing">45%</div>
           </div>
-          <div class="setting-control-row">
-            <input type="range" class="tactical-slider" id="slider-smoothing" min="0" max="100" step="5" value="45" />
-            <input type="number" class="tactical-num-input" id="num-smoothing" min="0" max="100" step="5" value="45" />
-          </div>
-        </div>
 
-        <!-- Scoped Sensitivity Multiplier -->
-        <div class="setting-group">
-          <div class="setting-header">
-            <div class="setting-label-wrap">
-              <span class="setting-name">Sniper Scope Sensitivity</span>
-              <span class="setting-desc">Aiming scale while zoomed in with sniper scope (AWP)</span>
+          <!-- Aim Smoothing -->
+          <div class="setting-group">
+            <div class="setting-header">
+              <div class="setting-label-wrap">
+                <span class="setting-name">Aim Smoothing</span>
+                <span class="setting-desc">Reduces mouse micro-jitter &amp; frame stutter for smooth tracking</span>
+              </div>
+              <div class="setting-val-display" id="val-smoothing">45%</div>
             </div>
-            <div class="setting-val-display" id="val-scoped-sens">0.80</div>
-          </div>
-          <div class="setting-control-row">
-            <input type="range" class="tactical-slider" id="slider-scoped-sens" min="0.20" max="2.00" step="0.05" value="0.80" />
-            <input type="number" class="tactical-num-input" id="num-scoped-sens" min="0.20" max="2.00" step="0.05" value="0.80" />
-          </div>
-        </div>
-
-        <!-- Invert Y-Axis -->
-        <div class="setting-group setting-toggle-group">
-          <div class="setting-label-wrap">
-            <span class="setting-name">Invert Y-Axis</span>
-            <span class="setting-desc">Invert vertical look pitch direction</span>
-          </div>
-          <label class="tactical-switch">
-            <input type="checkbox" id="check-invert-y" />
-            <span class="switch-slider"></span>
-          </label>
-        </div>
-
-        <!-- Graphics Quality / Performance Mode -->
-        <div class="setting-group">
-          <div class="setting-header">
-            <div class="setting-label-wrap">
-              <span class="setting-name">Graphics & Performance</span>
-              <span class="setting-desc">Low disables heavy shadows & caps resolution for max FPS on laptops</span>
+            <div class="setting-control-row">
+              <input type="range" class="tactical-slider" id="slider-smoothing" min="0" max="100" step="5" value="45" />
+              <input type="number" class="tactical-num-input" id="num-smoothing" min="0" max="100" step="5" value="45" />
             </div>
-            <div class="setting-val-display" id="val-graphics">Medium</div>
           </div>
-          <div class="setting-control-row" style="gap: 8px;">
-            <button type="button" class="btn-preset" data-quality="low" id="preset-low">Low (Max FPS)</button>
-            <button type="button" class="btn-preset active" data-quality="medium" id="preset-medium">Medium</button>
-            <button type="button" class="btn-preset" data-quality="high" id="preset-high">High</button>
+
+          <!-- Scoped Sensitivity Multiplier -->
+          <div class="setting-group">
+            <div class="setting-header">
+              <div class="setting-label-wrap">
+                <span class="setting-name">Sniper Scope Sensitivity</span>
+                <span class="setting-desc">Aiming scale while zoomed in with the AWP scope</span>
+              </div>
+              <div class="setting-val-display" id="val-scoped-sens">0.80</div>
+            </div>
+            <div class="setting-control-row">
+              <input type="range" class="tactical-slider" id="slider-scoped-sens" min="0.20" max="2.00" step="0.05" value="0.80" />
+              <input type="number" class="tactical-num-input" id="num-scoped-sens" min="0.20" max="2.00" step="0.05" value="0.80" />
+            </div>
+          </div>
+
+          <!-- Invert Y-Axis -->
+          <div class="setting-group setting-toggle-group">
+            <div class="setting-label-wrap">
+              <span class="setting-name">Invert Y-Axis</span>
+              <span class="setting-desc">Invert vertical look pitch direction</span>
+            </div>
+            <label class="tactical-switch">
+              <input type="checkbox" id="check-invert-y" />
+              <span class="switch-slider"></span>
+            </label>
           </div>
         </div>
 
-        <!-- Top-Right FPS Counter -->
-        <div class="setting-group setting-toggle-group">
-          <div class="setting-label-wrap">
-            <span class="setting-name">Top-Right FPS Counter</span>
-            <span class="setting-desc">Display real-time framerate and frame latency on screen</span>
+        <!-- Tab 2: Crosshair (populated/enhanced by UIController) -->
+        <div class="options-tab-panel" data-options-panel="crosshair" id="options-panel-crosshair"></div>
+
+        <!-- Tab 3: Video & AI -->
+        <div class="options-tab-panel" data-options-panel="video" id="options-panel-video">
+          <!-- Graphics Quality / Performance Mode -->
+          <div class="setting-group">
+            <div class="setting-header">
+              <div class="setting-label-wrap">
+                <span class="setting-name">Graphics &amp; Performance</span>
+                <span class="setting-desc">Low disables heavy shadows &amp; caps resolution for max FPS</span>
+              </div>
+              <div class="setting-val-display" id="val-graphics">Medium</div>
+            </div>
+            <div class="setting-control-row" style="gap: 8px;">
+              <button type="button" class="btn-preset" data-quality="low" id="preset-low">Low (Max FPS)</button>
+              <button type="button" class="btn-preset active" data-quality="medium" id="preset-medium">Medium</button>
+              <button type="button" class="btn-preset" data-quality="high" id="preset-high">High</button>
+            </div>
           </div>
-          <label class="tactical-switch">
-            <input type="checkbox" id="check-show-fps" checked />
-            <span class="switch-slider"></span>
-          </label>
+
+          <!-- Top-Right FPS Counter -->
+          <div class="setting-group setting-toggle-group">
+            <div class="setting-label-wrap">
+              <span class="setting-name">Top-Right FPS Counter</span>
+              <span class="setting-desc">Display real-time framerate and frame latency on screen</span>
+            </div>
+            <label class="tactical-switch">
+              <input type="checkbox" id="check-show-fps" checked />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
         </div>
       </div>
 
       <div class="options-actions">
-        <button class="btn btn-outline" id="btn-options-reset">Reset Defaults</button>
-        <button class="btn btn-primary" id="btn-options-close" style="padding: 10px 24px;">Save & Back</button>
+        <span class="options-footer-hint"><kbd>ESC</kbd> Save &amp; Close</span>
+        <div class="options-actions-btns">
+          <button class="btn btn-outline" id="btn-options-reset">Reset Defaults</button>
+          <button class="btn btn-primary" id="btn-options-close" style="padding: 10px 24px;">Save &amp; Back</button>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Pause Menu -->
   <div id="pause-menu" class="modal-backdrop" style="display: none;">
-    <div class="menu-card" style="max-width: 380px; text-align: center;">
-      <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 700; margin-bottom: 6px;">PAUSED</h2>
-      <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 22px;">Press ESC to resume</p>
-      <div class="menu-actions" style="margin-bottom: 0;">
-        <button class="btn btn-primary" id="btn-resume">Resume</button>
-        <button class="btn btn-secondary" id="btn-pause-options">Options</button>
-        <button class="btn btn-secondary" id="btn-restart">Restart</button>
-        <button class="btn btn-outline" id="btn-leave-menu">Main Menu</button>
+    <div class="menu-card pause-card">
+      <div class="pause-header">
+        <span class="modal-eyebrow">TACTICAL PAUSE</span>
+        <h2 class="pause-title">MATCH PAUSED</h2>
       </div>
+
+      <div class="pause-context-bar">
+        <span class="pause-mode-pill" id="pause-mode-pill">BOT DUEL</span>
+        <div class="pause-score-pill" aria-label="Current Score">
+          <span class="pause-score-you" id="pause-score-local">0</span>
+          <span class="pause-score-sep">:</span>
+          <span class="pause-score-enemy" id="pause-score-remote">0</span>
+        </div>
+      </div>
+
+      <div class="menu-actions" style="margin-bottom: 0;">
+        <button class="btn btn-primary" id="btn-resume">
+          <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Resume Match</span>
+        </button>
+        <button class="btn btn-secondary" id="btn-pause-options">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Options &amp; Crosshair</span>
+        </button>
+        <button class="btn btn-secondary" id="btn-restart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          <span>Restart Round</span>
+        </button>
+        <button class="btn btn-outline" id="btn-leave-menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          <span>Main Menu</span>
+        </button>
+      </div>
+
+      <div class="pause-footer-hint">Press <kbd>ESC</kbd> to resume match</div>
     </div>
   </div>
 
   <!-- Match End Modal -->
   <div id="game-over-modal" class="modal-backdrop" style="display: none;">
     <div class="game-over-card">
+      <span class="game-over-eyebrow" id="game-over-eyebrow">ROUND COMPLETE</span>
       <div class="game-over-title win" id="game-over-title">Round Won</div>
-      <p style="color: var(--text-secondary); font-size: 13.5px; margin-bottom: 20px;" id="game-over-subtitle">Opponent eliminated</p>
-      <div id="game-over-rematch-box" style="display: none; margin-bottom: 20px; font-size: 12.5px; color: var(--accent-sand); background: rgba(226, 180, 114, 0.08); border: 1px solid rgba(226, 180, 114, 0.25); border-radius: 8px; padding: 10px 16px; font-family: var(--font-mono);">
+      <p class="game-over-subtitle" id="game-over-subtitle">Opponent eliminated</p>
+
+      <div class="game-over-scoreboard">
+        <div class="go-score-side">
+          <span class="go-score-label" id="go-label-local">YOU</span>
+          <span class="go-score-num you" id="gameover-score-local">0</span>
+        </div>
+        <span class="go-score-vs">VS</span>
+        <div class="go-score-side">
+          <span class="go-score-label" id="go-label-remote">ENEMY</span>
+          <span class="go-score-num enemy" id="gameover-score-remote">0</span>
+        </div>
+      </div>
+
+      <div id="game-over-rematch-box" style="display: none; margin-bottom: 18px; font-size: 12.5px; color: var(--accent-sand); background: rgba(226, 180, 114, 0.08); border: 1px solid rgba(226, 180, 114, 0.25); border-radius: 8px; padding: 10px 16px; font-family: var(--font-mono);">
         <span id="game-over-rematch-text"></span>
       </div>
       <div class="menu-actions" style="margin-bottom: 0;">

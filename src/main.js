@@ -166,6 +166,15 @@ class Game {
       0.05,
       500
     );
+
+    this.menuCamera = new THREE.PerspectiveCamera(
+      60,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      500
+    );
+    this.menuCamera.position.set(14, 9.0, 14);
+    this.menuCamera.lookAt(0, 2.2, 0);
   }
 
   setupGameEvents() {
@@ -353,7 +362,7 @@ class Game {
       }
     });
 
-    // Escape Key handler to close Options Modal or resume paused match
+    // Escape Key handler to close Options Modal or toggle Pause Menu
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' || e.code === 'Escape') {
         if (this.ui.isOptionsOpen()) {
@@ -362,9 +371,19 @@ class Game {
           return;
         }
 
-        if (this.isRunning && !this.roundOver && this.ui.isPauseMenuOpen()) {
-          e.preventDefault();
-          btnResume.click();
+        if (this.isRunning && !this.roundOver) {
+          if (this.ui.isPauseMenuOpen()) {
+            e.preventDefault();
+            btnResume.click();
+          } else if (
+            document.pointerLockElement !== this.canvas &&
+            !this.ui.isWeaponSelectOpen() &&
+            !this.ui.isGameOverOpen()
+          ) {
+            e.preventDefault();
+            this.ui.showPauseMenu(true);
+            if (this.player) this.player.canLock = false;
+          }
         }
       }
     });
@@ -707,6 +726,10 @@ class Game {
       const height = window.innerHeight;
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
+      if (this.menuCamera) {
+        this.menuCamera.aspect = width / height;
+        this.menuCamera.updateProjectionMatrix();
+      }
       this.renderer.setSize(width, height);
       const settings = settingsManager.get();
       const quality = settings.graphicsQuality || 'medium';
@@ -905,7 +928,18 @@ class Game {
       }
     }
 
-    this.renderer.render(this.scene, this.camera);
+    const useMenuCamera = !this.isRunning && this.ui && !this.ui.isHUDVisible() && this.menuCamera;
+    if (useMenuCamera) {
+      const orbitT = now * 0.00014;
+      this.menuCamera.position.set(
+        Math.sin(orbitT) * 15.5,
+        8.6 + Math.sin(orbitT * 1.6) * 0.9,
+        Math.cos(orbitT) * 15.5
+      );
+      this.menuCamera.lookAt(0, 2.3, 0);
+    }
+
+    this.renderer.render(this.scene, useMenuCamera ? this.menuCamera : this.camera);
   }
 }
 
